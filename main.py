@@ -10,7 +10,7 @@ import re
 #: no rodapé e na janela Sobre, `0.9.0` no CHANGELOG e `2.0-upgrade` no CITATION.cff — e o
 #: `v3.0` não correspondia a nenhuma versão que tivesse existido. Ele aparecia nas capturas
 #: de tela da documentação.
-__version__ = "2.1.0-beta.5"
+__version__ = "2.1.0-beta.6"
 
 if __name__ == "__main__" and ("--build-info" in sys.argv or "--version" in sys.argv):
     # These probes must not import the GUI, read .env, migrate settings or open Keychain.

@@ -1,4 +1,4 @@
-**Blicsa 2.1.0-beta.5** reúne as correções de busca e de cálculo dos mapas e permite
+**Blicsa 2.1.0-beta.6** reúne as correções de busca e de cálculo dos mapas e permite
 salvar na galeria diretamente na janela de visualização.
 
 ## Windows: baixar e abrir
@@ -10,6 +10,9 @@ salvos na pasta Blicsa do seu usuário permanecem disponíveis.
 O executável ainda não tem assinatura de código. Se o Windows SmartScreen mostrar
 “publicador desconhecido”, use **Mais informações → Executar assim mesmo** após
 conferir que o download veio deste repositório.
+
+A beta.5 não chegou a publicar executáveis por uma falha no empacotamento. Esta versão
+corrige a localização dos módulos durante a compilação e preserva as melhorias verificadas.
 
 ## O que mudou
 
@@ -45,6 +48,6 @@ resultados fora do tema. O PubMed mantém o limite de 9.999 registros por consul
 - Linux: baixe **Blicsa-linux**, dê permissão com `chmod +x Blicsa-linux` e execute.
 - **SHA256SUMS.txt** permite conferir a integridade dos downloads.
 
-[Instalação](https://github.com/LeoPani/blicsa/blob/v2.1.0-beta.5/docs/instalacao.md) ·
-[Changelog](https://github.com/LeoPani/blicsa/blob/v2.1.0-beta.5/CHANGELOG.md) ·
-[Limitações](https://github.com/LeoPani/blicsa/blob/v2.1.0-beta.5/docs/limitacoes.md)
+[Instalação](https://github.com/LeoPani/blicsa/blob/v2.1.0-beta.6/docs/instalacao.md) ·
+[Changelog](https://github.com/LeoPani/blicsa/blob/v2.1.0-beta.6/CHANGELOG.md) ·
+[Limitações](https://github.com/LeoPani/blicsa/blob/v2.1.0-beta.6/docs/limitacoes.md)

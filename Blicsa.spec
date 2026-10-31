@@ -4,6 +4,8 @@ from PyInstaller.utils.hooks import collect_all
 import os
 import json
 from pathlib import Path
+# The console entry point does not put the checkout on sys.path before this spec runs.
+sys.path.insert(0, str(Path(SPECPATH)))
 from core.build_info import make_build_info
 
 build_info = make_build_info(Path(SPECPATH))

@@ -41,6 +41,23 @@ def test_version_probe_does_not_initialize_the_gui_or_read_dotenv(tmp_path):
         result = subprocess.run([sys.executable, str(root / 'main.py'), flag], cwd=tmp_path,
                                 capture_output=True, text=True, timeout=10)
         assert result.returncode == 0, result.stderr
-        assert '2.1.0-beta.5' in result.stdout
+        assert '2.1.0-beta.6' in result.stdout
         assert result.stderr == ''
         assert not (tmp_path / 'reports').exists()
+
+
+def test_spec_initializes_without_checkout_in_module_search_path(tmp_path):
+    """The pyinstaller entry point does not add the checkout, unlike python -m."""
+    import ast
+    root = Path(__file__).resolve().parents[1]
+    prefix = (root / 'Blicsa.spec').read_text().split('build_info =', 1)[0]
+    tree = ast.parse(prefix)
+    # Building itself needs PyInstaller; initializing the project import does not.
+    # Keep the actual spec statements and omit only the unused external hook import.
+    tree.body = [node for node in tree.body if not (
+        isinstance(node, ast.ImportFrom) and node.module == 'PyInstaller.utils.hooks')]
+    source = ast.unparse(tree)
+    result = subprocess.run([sys.executable, '-I', '-c',
+        f'exec({source!r}, {{"SPECPATH": {str(root)!r}}})'],
+        cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr

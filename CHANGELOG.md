@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Não lançado]
 
+## [2.1.0-beta.6] - 2026-10-30
+
+### Corrigido
+- Empacotamento: o comando pyinstaller passa a localizar os módulos do projeto mesmo quando
+  a pasta do código não está no caminho inicial do Python. Regressão reproduzida em processo
+  isolado; os testes e a compilação usam o inicializador real do arquivo Blicsa.spec.
+- A beta.5 foi preparada, mas não gerou arquivos públicos de instalação por essa falha.
+  A beta.6 reúne suas melhorias com a correção do empacotamento.
+
 ## [2.1.0-beta.5] - 2026-10-30
 
 ### Adicionado

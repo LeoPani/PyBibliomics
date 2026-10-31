@@ -89,6 +89,19 @@ def truncate_source_name(name: str, limit: int = 22) -> str:
     return (cut or s[:limit - 1].rstrip()) + "…"
 
 
+def _online_year_label(record: dict) -> str:
+    """An optional date may become NaN after merging dataframes from several sources."""
+    try:
+        online = int(float(record.get("year_online") or 0))
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    try:
+        printed = float(record.get("year") or 0)
+    except (TypeError, ValueError):
+        printed = 0
+    return t("search.online_year", year=online) if online > 0 and online != printed else ""
+
+
 class ArticleCard(ctk.CTkFrame):
     """
     A UI card representing a single bibliometric record/article.
@@ -134,6 +147,11 @@ class ArticleCard(ctk.CTkFrame):
         if year:
             ctk.CTkLabel(title_frame, text=str(year), fg_color=INK, text_color=WHITE, font=ctk.CTkFont(size=11, weight="bold"), corner_radius=0).pack(side="left", padx=(0, 6))
             
+        online_label = _online_year_label(record)
+        if online_label:
+            ctk.CTkLabel(title_frame, text=online_label,
+                         fg_color=INK, text_color=WHITE, font=ctk.CTkFont(size=11),
+                         corner_radius=0).pack(side="left", padx=(0, 6))
         cites = record.get("citations", 0)
         if cites > 0:
             # Contagem de citações é DADO da base — o oposto de conteúdo gerado. Sem amarelo.
@@ -236,6 +254,9 @@ class SearchFeedView(ctk.CTkFrame):
         hdr = ctk.CTkFrame(self, fg_color=WHITE, corner_radius=0, border_width=2, border_color=INK, height=60)
         hdr.grid(row=0, column=0, columnspan=3, sticky="ew", padx=16, pady=(16, 8))
         hdr.pack_propagate(False)
+        self._header = hdr
+        self.scope_lbl = ctk.CTkLabel(hdr, text="", font=ctk.CTkFont(size=11),
+                                     text_color="#555555", wraplength=800, justify="left", anchor="w")
         self.title_lbl = ctk.CTkLabel(hdr, text="Resultados da Busca", font=ctk.CTkFont(size=18, weight="bold"), text_color=INK)
         self.title_lbl.pack(side="left", padx=16)
         
@@ -525,6 +546,16 @@ class SearchFeedView(ctk.CTkFrame):
             anchor="w", pady=(4, 8))
         ctk.CTkLabel(self.sidebar, text=t("facet.loading"), font=ctk.CTkFont(size=12),
                      text_color="#555555").pack(anchor="w")
+
+    def set_filter_scope(self, text: str):
+        """Explain source semantics beside the actual results, including print/online dates."""
+        self.scope_lbl.configure(text=text)
+        if text:
+            self._header.configure(height=112)
+            self.scope_lbl.pack(side="bottom", fill="x", padx=16, pady=(0, 8), before=self.title_lbl)
+        else:
+            self.scope_lbl.pack_forget()
+            self._header.configure(height=60)
 
     def set_result_header(self, total: int, query: str = ""):
         """Cabeçalho compacto: "Resultados: 319.300" em destaque + a query embaixo."""

@@ -281,7 +281,8 @@ def test_registros_do_historico_tem_o_mesmo_formato_de_sempre():
 
     assert set(r) == {"authors", "title", "year", "source", "keywords", "document_type", "abstract",
                       "citations", "doi", "references", "origin", "language",
-                      "is_oa", "oa_url"}
+                      "is_oa", "oa_url", "publication_date", "electronic_publication_date",
+                      "year_online"}
     assert r["title"] == "Estudo 0"
     assert r["year"] == 2021
     assert r["doi"] == "10.9999/p0"

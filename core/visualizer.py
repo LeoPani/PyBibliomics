@@ -35,7 +35,9 @@ def posicoes_iniciais(G: nx.Graph, seed: int = SEMENTE_LAYOUT) -> dict:
 
 
 def compute_fa2_layout(G: nx.Graph, iterations: int = 500, linlog: bool = False,
-                       seed: int = SEMENTE_LAYOUT) -> dict:
+                       seed: int = SEMENTE_LAYOUT, cancel_event=None) -> dict:
+    if cancel_event is not None and cancel_event.is_set():
+        raise InterruptedError("Map generation cancelled")
     if G.number_of_nodes() == 0:
         return {}
     if G.number_of_nodes() == 1:
@@ -56,8 +58,14 @@ def compute_fa2_layout(G: nx.Graph, iterations: int = 500, linlog: bool = False,
         verbose=False,
     )
     # `pos=None` deixaria a biblioteca sortear sem semente — é exatamente o defeito.
-    return fa2.forceatlas2_networkx_layout(
-        G, pos=posicoes_iniciais(G, seed), iterations=iterations)
+    layout_graph = G.to_undirected() if G.is_directed() else G
+    positions = fa2.forceatlas2_networkx_layout(
+        layout_graph, pos=posicoes_iniciais(layout_graph, seed), iterations=iterations,
+        weight_attr="weight")
+    # Native FA2 is one indivisible call. Cancellation takes effect before publication.
+    if cancel_event is not None and cancel_event.is_set():
+        raise InterruptedError("Map generation cancelled")
+    return positions
 
 
 def build_plotly_map(

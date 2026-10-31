@@ -99,8 +99,10 @@ def build_sigma_payload(
         x = _finite(px, 0.0)
         y = _finite(py, 0.0)
 
-        raw_sz = _finite(raw_sizes.get(node), 10.0)
-        sigma_size = _finite(3 + 15 * (raw_sz - min_sz) / span, 3.0)
+        raw_sz = _finite(raw_sizes.get(node))
+        # A missing size has no position on the observed scale. Applying the old
+        # raw default (10) to an empty 0..1 range created 153-pixel circles.
+        sigma_size = _finite(3 + 15 * (raw_sz - min_sz) / span, 3.0) if raw_sz is not None else 6.0
 
         ocorrencias = _metric(attr, "occurrence", "occurrences")
         nodes.append({
@@ -111,6 +113,7 @@ def build_sigma_payload(
                 "size": float(sigma_size),
                 "color": attr.get("color", "#1E4DA0"),
                 "label": str(attr.get("label", node)),
+                "paper_title": str(attr.get("paper_title") or ""),
                 "cluster": int(_finite(attr.get("group"), 0) or 0),
                 # ── métricas dos três modos (None = sem dado, nunca 0) ──
                 "occurrences": ocorrencias,
@@ -152,7 +155,12 @@ def build_sigma_payload(
         w_span = (w_max - w_min) or 1.0
     else:
         w_min, w_span = 0.0, 1.0
-    EDGE_MIN, EDGE_MAX = 0.15, 2.0
+    sparse = len(todas) <= max(20, 3 * G.number_of_nodes())
+    EDGE_MIN, EDGE_MAX = (1.5 if G.is_directed() else (0.75 if sparse else 0.15)), 2.0
+    # Precompose the design's ink at 15% (sparse) / 5% (dense) on paper.
+    # Low-alpha RGBA became brighter than paper with the bundled WebGL blend.
+    # Opaque final colors also keep overlaps from accumulating into a dark cloud.
+    edge_color = "#D4D2CD" if sparse or G.is_directed() else "#EBE9E3"
 
     edges = []
     for idx, (peso, u, v, data) in enumerate(todas):
@@ -165,8 +173,8 @@ def build_sigma_payload(
                 "size": float(_finite(espessura, EDGE_MIN)),
                 "weight": float(peso),
                 "weight_raw": float(_finite(data.get("weight_raw"), peso)),
-                # Alpha baixo: com milhares de arestas, 0.15 já satura o canvas inteiro.
-                "color": "rgba(20,20,20,0.05)",
+                "match_method": data.get("match_method"),
+                "color": edge_color,
             },
         })
 
@@ -184,7 +192,7 @@ def build_sigma_payload(
     )
 
     return {
-        "options": {"type": "undirected", "multi": False, "allowSelfLoops": False},
+        "options": {"type": "directed" if G.is_directed() else "undirected", "multi": False, "allowSelfLoops": False},
         "nodes": nodes,
         "edges": edges,
         "overlay": escalas,
@@ -192,7 +200,10 @@ def build_sigma_payload(
                     "radius": density_radius, "grid": grade["grid"],
                     "bounds": list(grade["bounds"])},
         "meta": {
+            "analysis": dict(G.graph.get("analysis", {})),
+            "citation_matching": dict(G.graph.get("citation_matching", {})),
             "nodes_total": len(nodes),
+            "strength_max": max((n["attributes"]["strength"] for n in nodes), default=0.0),
             "edges_total": edges_total,
             "edges_rendered": len(edges),
             "edges_capped": bool(max_edges and edges_total > max_edges),
@@ -206,9 +217,15 @@ def export_sigma_json(G: nx.Graph, positions: dict, filepath: str, **kwargs):
     """Grava o payload. `allow_nan=False` de propósito: melhor levantar aqui do que gerar um
     JSON que o navegador rejeita depois, com o mapa abrindo em branco e sem pista da causa."""
     payload = build_sigma_payload(G, positions, **kwargs)
-    with open(filepath, "w", encoding="utf-8") as f:
-        json.dump(payload, f, ensure_ascii=False, allow_nan=False)
+    write_sigma_payload(payload, filepath)
     return payload
+
+
+def write_sigma_payload(payload: dict, filepath: str) -> None:
+    """Atomically publish a complete payload, including optional local capabilities."""
+    from core.atomic_file import atomic_path
+    with atomic_path(filepath) as temporary, open(temporary, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, allow_nan=False)
 
 
 _FETCH_GRAPH_RE = re.compile(
@@ -223,4 +240,7 @@ def inline_graph_data(map_js: str, graph_json: str) -> str:
     `\\"`, `\\n` e `\\\\` do JSON — um termo com aspas ou barra invertida corrompia o JSON e
     o mapa da galeria abria em branco (B7, auditoria 2026-09).
     """
-    return _FETCH_GRAPH_RE.sub(lambda _m: f"data = {graph_json};", map_js)
+    # The JSON is embedded inside an HTML script element in gallery exports.
+    # Escape HTML delimiters without changing the decoded labels.
+    safe_json = graph_json.replace("<", "\\u003c").replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    return _FETCH_GRAPH_RE.sub(lambda _m: f"data = {safe_json};", map_js)

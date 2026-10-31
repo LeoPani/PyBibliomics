@@ -10,10 +10,29 @@ import re
 #: no rodapé e na janela Sobre, `0.9.0` no CHANGELOG e `2.0-upgrade` no CITATION.cff — e o
 #: `v3.0` não correspondia a nenhuma versão que tivesse existido. Ele aparecia nas capturas
 #: de tela da documentação.
-__version__ = "2.1.0-beta.4"
+__version__ = "2.1.0-beta.5"
+
+if __name__ == "__main__" and ("--build-info" in sys.argv or "--version" in sys.argv):
+    # These probes must not import the GUI, read .env, migrate settings or open Keychain.
+    if "--build-info" in sys.argv:
+        import json
+        from core.build_info import load_build_info
+        print(json.dumps({"version": __version__, **load_build_info()}, ensure_ascii=False))
+    else:
+        print(f"Blicsa v{__version__}")
+    sys.exit(0)
+
+_probe_root = None
+if __name__ == "__main__" and ("--smoke-test" in sys.argv or "--selfcheck" in sys.argv):
+    import tempfile
+    import atexit
+    from core.runtime_probe import isolate_probe
+    _probe_directory = tempfile.TemporaryDirectory(prefix="blicsa-packaged-check-")
+    atexit.register(_probe_directory.cleanup)
+    _probe_root = isolate_probe(_probe_directory.name)
 
 try:
-    if os.path.exists(".env"):
+    if _probe_root is None and os.path.exists(".env"):
         with open(".env", "r", encoding="utf-8") as f:
             for line in f:
                 if "=" in line and not line.strip().startswith("#"):
@@ -94,7 +113,10 @@ OUTPUT_DIR  = Path(__file__).parent   # leitura de assets empacotados
 # app e `reports/`. No executável (PyInstaller) a pasta do app é temporária (onefile, apagada
 # ao fechar) ou protegida (instalado em "Arquivos de Programas"); lá tudo vai para ~/Blicsa,
 # onde já ficam os projetos e o diretório servido.
-if getattr(sys, "frozen", False):
+if _probe_root is not None:
+    WORK_DIR = _probe_root / "outputs"
+    REPORTS_DIR = _probe_root / "reports"
+elif getattr(sys, "frozen", False):
     WORK_DIR    = Path.home() / "Blicsa" / "saidas"
     REPORTS_DIR = Path.home() / "Blicsa" / "reports"
 else:
@@ -257,6 +279,7 @@ class BlicsaApp(ctk.CTk):
         self.resizable(True, True)
         self.configure(fg_color=CONTENT_BG)
 
+        self._mapping_cancel = threading.Event()
         self._mapping_lock = threading.Lock()   # um mapa por vez (D4)
         self._file_paths: list[str]              = []
         self._file_formats: list[str]            = []
@@ -613,6 +636,9 @@ class BlicsaApp(ctk.CTk):
                 self._http_server = None
         except Exception:
             pass
+        self._consume_gallery_saves(refresh=False)
+        if getattr(self, '_map_gallery', None) is not None:
+            self._map_gallery.close()
         try:
             handler = getattr(self, "_gui_log_handler", None)
             if handler is not None:
@@ -646,8 +672,12 @@ class BlicsaApp(ctk.CTk):
         # para lá) — nunca a raiz do repo (settings com API key, código, projetos).
         if hasattr(self, '_local_server_port'): return
         from core.local_server import prepare_serve_dir, start_server
+        from core.gallery import MapGallery
         self._serve_dir = prepare_serve_dir(OUTPUT_DIR)
+        self._map_gallery = MapGallery(OUTPUT_DIR, REPORTS_DIR)
         self._local_server_port, self._http_server = start_server(self._serve_dir)
+        self._http_server.gallery = self._map_gallery
+        self.after(300, self._poll_gallery_saves)
         log.info(f"[HTTP Server] Started at http://127.0.0.1:{self._local_server_port} serving {self._serve_dir}")
 
     # ── Skeleton ───────────────────────────────────────────────────────
@@ -2006,7 +2036,11 @@ class BlicsaApp(ctk.CTk):
                                               values=["Todos", "en", "pt", "es", "fr", "de"], width=70)
         self._search_lang.pack(side="left", padx=4)
         # BUG-02: no Crossref o filtro de idioma é aplicado localmente (a API não é confiável nisso).
-        ctk.CTkLabel(filter_f, text="ⓘ Crossref: local", font=ctk.CTkFont(size=10), text_color=MUTED).pack(side="left", padx=(2,4))
+        self._search_scope_lbl = ctk.CTkLabel(scard, text=t("search.scope.openalex"), font=ctk.CTkFont(size=10),
+                     text_color=MUTED, wraplength=780, justify="left", anchor="w")
+        self._search_scope_lbl.grid(row=8, column=0, columnspan=2, padx=18, pady=(0, 8), sticky="w")
+        self._search_provider_var.trace_add("write", lambda *_: self._search_scope_lbl.configure(
+            text=t("search.scope." + self._search_provider_var.get())))
         
         self._search_oa_var = ctk.BooleanVar(value=False)
         self._search_oa_chk = ctk.CTkCheckBox(filter_f, text="Apenas Open Access", variable=self._search_oa_var, font=ctk.CTkFont(size=12), width=20)
@@ -2166,78 +2200,20 @@ class BlicsaApp(ctk.CTk):
 
         self._btn(br, "Gerar Mapa", self._run_mapping,
                   height=44).grid(row=0, column=0, padx=4, sticky="ew")
+        self._mapping_cancel_btn = self._btn(br, t("map.cancel_generation"),
+                  self._mapping_cancel.set, height=30)
+        self._mapping_cancel_btn.grid(row=4, column=0, columnspan=3, padx=4, pady=4, sticky="ew")
+        self._mapping_cancel_btn.grid_remove()
         self._btn(br, "Abrir Plotly Interativo",
                   self._open_plotly, color="#1a4a7a",
                   hover="#153a60", height=44).grid(
             row=0, column=1, padx=4, sticky="ew")
         
-        def save_plot():
-            if not getattr(self, '_graph', None):
-                messagebox.showwarning("Sem mapa", "Gere o mapa primeiro.")
-                return
-            import os, time, re
-            os.makedirs(REPORTS_DIR, exist_ok=True)
-            
-            # Guarda na galeria uma cópia autocontida do mapa Sigma.
-            from core.sigma_exporter import export_sigma_json
-            import tempfile
-            
-            # Temporary path for graph.json
-            with tempfile.NamedTemporaryFile("w+", delete=False, encoding="utf-8") as tmp_json:
-                sigma_path = tmp_json.name
-            
-            export_sigma_json(self._graph, self._positions, sigma_path)
-            
-            html_template_path = str(OUTPUT_DIR / "assets" / "map_template.html")
-            js_path = str(OUTPUT_DIR / "assets" / "map.js")
-            vendor_path = str(OUTPUT_DIR / "assets" / "vendor" / "blicsa-vendor.min.js")
-
-            with open(html_template_path, "r", encoding="utf-8") as f:
-                template = f.read()
-            with open(js_path, "r", encoding="utf-8") as f:
-                map_js = f.read()
-            with open(vendor_path, "r", encoding="utf-8") as f:
-                vendor_js = f.read()
-            with open(sigma_path, "r", encoding="utf-8") as f:
-                graph_json = f.read()
-
-            os.remove(sigma_path)
-
-            # Dados embutidos no lugar do fetch("graph.json"). Função própria e testada:
-            # a versão anterior corrompia o JSON com aspas/barras nos termos (B7).
-            from core.sigma_exporter import inline_graph_data
-            map_js = inline_graph_data(map_js, graph_json)
-
-            # HTML da galeria é 100% autossuficiente e offline: vendors e i18n
-            # do idioma ativo embutidos inline (nenhum fetch/URL externa).
-            from core.i18n import get_map_i18n
-            i18n_json = json.dumps(get_map_i18n(), ensure_ascii=False)
-            template = template.replace(
-                '<script src="vendor/blicsa-vendor.min.js"></script>',
-                f'<script>\n{vendor_js}\n</script>')
-            template = template.replace(
-                '<script src="map.js"></script>',
-                f'<script>\nwindow.BLICSA_I18N = {i18n_json};\n{map_js}\n</script>')
-
-            path = str(REPORTS_DIR / f"blicsa_mapa_{int(time.time())}.html")
-            # Título legível na galeria: tipo de mapa · projeto (antes: "Mapa 1791170373").
-            partes = [self._map_type_var.get()]
-            projeto = getattr(self, "_active_project_name", None) or getattr(self, "_active_project", None)
-            if projeto:
-                partes.append(str(projeto))
-            template = template.replace("<head>", "<head>\n" + _meta_titulo(" · ".join(partes)), 1)
-            with open(path, "w", encoding="utf-8") as f:
-                f.write(template)
-            self._record_export("html", path, action="map")
-                
-            messagebox.showinfo("Sucesso", f"Mapa salvo na galeria!\nVerifique a aba Galeria.")
-            self._refresh_gallery()
-
-        self._btn(br, "Salvar na Galeria",
-                  save_plot,
+        self._btn(br, t("map_gallery_save"),
+                  self._save_map_to_gallery,
                   color=RED, hover=RED_HOV, height=44).grid(
             row=0, column=2, padx=4, sticky="ew")
-            
+
         # Removing AI insights button since Blink Research sidebar is preferred
             
         self._btn(br, "Nomear Clusters", self._auto_label_clusters,
@@ -2459,7 +2435,7 @@ class BlicsaApp(ctk.CTk):
         # sobre o PESO da aresta. Aqui é sobre contar o termo uma vez por documento.
         chk_bin = ctk.CTkCheckBox(sc, text="Contagem binária", variable=self._binary_count_var,
                                   font=ctk.CTkFont(size=11), fg_color=ACCENT, hover_color=ACCENT_HOV,
-                                  command=self._update_thresh_label)
+                                  command=self._refresh_candidate_counts)
         chk_bin.pack(anchor="w", padx=10, pady=(0, 6))
         HoverTooltip(chk_bin, "Conta cada termo UMA vez por documento, mesmo que ele se repita.\n"
                               "É o padrão recomendado pelo VOSviewer: sem isso, um termo repetido\n"
@@ -3963,6 +3939,14 @@ class BlicsaApp(ctk.CTk):
         from core.sources import CrossrefProvider, OpenAlexProvider, PubMedProvider
         from ui.search_feed import SearchFeedView
 
+        previous = getattr(self, "_search_cancel_event", None)
+        if previous is not None:
+            previous.set()
+        self._search_cancel_event = threading.Event()
+        if provider_name.lower() == "crossref" and (
+                (filters or {}).get("language") or (filters or {}).get("is_oa") is not None):
+            self.search_to_dataset(query, provider_name, max_results or 1000, filters)
+            return
         classe = {"openalex": OpenAlexProvider, "crossref": CrossrefProvider,
                   "pubmed": PubMedProvider}.get(provider_name.lower(), OpenAlexProvider)
         sessao = BrowseSession(classe(), query, base_filters=dict(filters or {}))
@@ -3980,6 +3964,7 @@ class BlicsaApp(ctk.CTk):
             lambda recs, sel: self._feed_cbs.get("ai", lambda *a: None)(recs, sel),
         )
         fv.pack(fill="both", expand=True)
+        fv.set_filter_scope(t("search.scope." + provider_name.lower()))
         self.search_feed_view = fv
         #: De ONDE vieram os registros que estão no feed. O `_on_feed_import` precisa saber:
         #: a colheita (`search_to_dataset`) já grava a linha `search` no backlog, a
@@ -3997,11 +3982,11 @@ class BlicsaApp(ctk.CTk):
 
         def worker():
             pagina = sessao.fetch_page(1)
-            self.after(0, lambda: self._browse_render(pagina, primeira=True))
+            self.after(0, lambda: self._browse_render(pagina, primeira=True, origin=sessao))
             # Facetas depois da lista: a lista é o que o usuário está esperando ver.
             if supported_facets(sessao.provider) and not pagina.error:
                 facetas = sessao.fetch_facets()
-                self.after(0, lambda: self._browse_render_facets(facetas))
+                self.after(0, lambda: self._browse_render_facets(facetas, origin=sessao, token=pagina.token))
 
         _ThreadDaTela(target=worker, daemon=True).start()
 
@@ -4017,18 +4002,18 @@ class BlicsaApp(ctk.CTk):
 
         def worker():
             p = sessao.fetch_page(pagina, use_cache=not force)
-            self.after(0, lambda: self._browse_render(p))
+            self.after(0, lambda: self._browse_render(p, origin=sessao))
 
         _ThreadDaTela(target=worker, daemon=True).start()
 
-    def _browse_render(self, pagina, primeira: bool = False):
+    def _browse_render(self, pagina, primeira: bool = False, origin=None):
         """Desenha a página, descartando resposta obsoleta."""
         sessao = getattr(self, "_browse_session", None)
         fv = getattr(self, "search_feed_view", None)
         if sessao is None or fv is None or not fv.winfo_exists():
             return
         # Só a última query vence: resposta de token velho é ignorada em silêncio.
-        if not sessao.is_current(getattr(pagina, "token", 0)):
+        if (origin is not None and origin is not sessao) or not sessao.is_current(getattr(pagina, "token", 0)):
             return
 
         self._set_idle("")
@@ -4039,10 +4024,14 @@ class BlicsaApp(ctk.CTk):
             log.info(f"[Busca] {sessao.query!r} → {pagina.total} resultados "
                      f"({pagina.pages} páginas)")
 
-    def _browse_render_facets(self, facetas):
+    def _browse_render_facets(self, facetas, origin=None, token=None):
         fv = getattr(self, "search_feed_view", None)
         sessao = getattr(self, "_browse_session", None)
         if fv is None or sessao is None or not fv.winfo_exists():
+            return
+        if origin is not None and origin is not sessao:
+            return
+        if token is not None and not sessao.is_current(token):
             return
         fv.render_facets(facetas, on_toggle=self._browse_toggle_facet,
                          ativos=sessao.active_facets)
@@ -4060,7 +4049,7 @@ class BlicsaApp(ctk.CTk):
         def worker():
             p = sessao.fetch_page(1)
             facetas = sessao.fetch_facets()
-            self.after(0, lambda: (self._browse_render(p), self._browse_render_facets(facetas)))
+            self.after(0, lambda: (self._browse_render(p, origin=sessao), self._browse_render_facets(facetas, origin=sessao, token=p.token)))
 
         _ThreadDaTela(target=worker, daemon=True).start()
 
@@ -4082,7 +4071,7 @@ class BlicsaApp(ctk.CTk):
         def worker():
             p = sessao.fetch_page(1)
             facetas = sessao.fetch_facets()
-            self.after(0, lambda: (self._browse_render(p), self._browse_render_facets(facetas)))
+            self.after(0, lambda: (self._browse_render(p, origin=sessao), self._browse_render_facets(facetas, origin=sessao, token=p.token)))
 
         _ThreadDaTela(target=worker, daemon=True).start()
 
@@ -4146,17 +4135,33 @@ class BlicsaApp(ctk.CTk):
         import threading
         if filters is None: filters = {}
         
-        # Setup cancel event
+        # A replacement invalidates queued callbacks and cancels the previous harvest.
+        previous = getattr(self, "_search_cancel_event", None)
+        if previous is not None:
+            previous.set()
+        self._browse_session = None
         self._search_cancel_event = threading.Event()
         self._search_cancel_btn.pack(side="left", padx=4)
         
         _ThreadDaTela(target=self._search_worker, args=(query, provider_name, max_results, filters, self._search_cancel_event), daemon=True).start()
 
     def _search_worker(self, query: str, provider_name: str, max_results: int, filters: dict, cancel_event):
-        self.after(0, self._set_busy, f"Buscando em {provider_name.upper()}...")
+        origin_project = getattr(self, "_active_project", None)
+        origin_context = getattr(self, "_project_context", None)
+        typed_query = getattr(self, "_last_typed_query", "") or query
         # Guarda a última busca para a re-consulta server-side (botão "Rebuscar na fonte").
         self._last_search = {"query": query, "provider": provider_name,
                              "max_results": max_results, "filters": dict(filters or {})}
+        def schedule(delay, callback, *args):
+            def current_only():
+                if (getattr(self, "_search_cancel_event", cancel_event) is cancel_event
+                        and getattr(self, "_project_context", None) is origin_context
+                        and getattr(self, "_active_project", None) == origin_project):
+                    callback(*args)
+            self.after(delay, current_only)
+        schedule(0, self._set_busy, f"Buscando em {provider_name.upper()}...")
+
+        records = []
         try:
             from core.sources import OpenAlexProvider, CrossrefProvider, PubMedProvider
 
@@ -4168,6 +4173,7 @@ class BlicsaApp(ctk.CTk):
             records = []
             max_per_provider = max_results
             total_found_sum = 0
+            scanned_total = oa_filtered_total = 0
             lang_filtered_total = 0  # BUG-02: records descartados por idioma (Crossref client-side)
             net_error_info = None    # BUG-A: (provider, página, motivo) se parou por erro de rede
 
@@ -4191,10 +4197,11 @@ class BlicsaApp(ctk.CTk):
                     on_refilter=lambda sf: self._feed_cbs.get("refilter", lambda *a: None)(sf),
                 )
                 self.search_feed_view.pack(fill="both", expand=True)
+                self.search_feed_view.set_filter_scope(t("search.scope." + provider_name.lower()))
                 self.search_feed_view.begin_stream(max_results)
                 self._feed_origem = "colheita"   # esta grava a própria linha `search`
                 self._switch_tab("review")
-            self.after(0, begin_feed)
+            schedule(0, begin_feed)
 
             def push_batch():
                 snap = records[:]  # snapshot thread-safe
@@ -4204,7 +4211,7 @@ class BlicsaApp(ctk.CTk):
                     fv = getattr(self, "search_feed_view", None)
                     if fv is not None:
                         fv.stream_update(snap, loaded, total)
-                self.after(0, _upd)
+                schedule(0, _upd)
 
             BATCH = 25
 
@@ -4212,7 +4219,7 @@ class BlicsaApp(ctk.CTk):
                 if cancel_event.is_set(): break
 
                 prov_name = prov.__class__.__name__.replace("Provider", "")
-                self.after(0, self._set_busy, f"Consultando {prov_name}...")
+                schedule(0, self._set_busy, f"Consultando {prov_name}...")
 
                 def progress(current, total, _prov=prov):
                     nonlocal total_found_sum
@@ -4223,9 +4230,9 @@ class BlicsaApp(ctk.CTk):
                     if real_total > total_found_sum: total_found_sum = real_total
 
                     if cancel_event.is_set():
-                        self.after(0, self._set_idle, "Busca cancelada.")
+                        schedule(0, self._set_idle, "Busca cancelada.")
                     else:
-                        self.after(0, self._set_busy, f"Baixando ({prov_name}): {current}/{total} (Total na base: {real_total})")
+                        schedule(0, self._set_busy, f"Baixando ({prov_name}): {current}/{total} (Total na base: {real_total})")
 
                 # Filtros só ficam de fora se o provedor não os declara — decidido pela
                 # assinatura, ANTES de buscar. Antes era `except TypeError`: qualquer
@@ -4257,9 +4264,15 @@ class BlicsaApp(ctk.CTk):
                             push_batch()
                 except InterruptedError:
                     print(f"Busca em {prov_name} abortada pelo usuário.")
-                    break
+                except Exception as exc:
+                    if not records:
+                        raise
+                    net_error_info = (prov_name, getattr(prov, "pages_fetched", 0), str(exc))
+                    log.warning("[Busca] falha após resultados parciais: %s", exc)
 
                 lang_filtered_total += getattr(prov, "language_filtered_count", 0)
+                oa_filtered_total += getattr(prov, "oa_filtered_count", 0)
+                scanned_total += getattr(prov, "records_scanned", 0)
                 # Total real da base mesmo quando o progress_cb não chegou a rodar
                 # (limite menor que uma página, ou parada logo no início).
                 prov_total = int(getattr(prov, "total_available", 0) or 0)
@@ -4269,17 +4282,19 @@ class BlicsaApp(ctk.CTk):
 
             push_batch()  # descarrega o lote parcial final no contador vivo
 
+            if not records and net_error_info and not cancel_event.is_set():
+                raise ConnectionError(net_error_info[2])
             if not records:
                 def _empty_feed():
                     fv = getattr(self, "search_feed_view", None)
                     if fv is not None:
                         fv.finish_stream([], "Encontrados 0 · baixados 0")
-                self.after(0, _empty_feed)
-                self.after(0, self._set_idle, "Busca vazia ou cancelada")
+                schedule(0, _empty_feed)
+                schedule(0, self._set_idle, "Busca vazia ou cancelada")
                 if not cancel_event.is_set():
-                    self.after(0, lambda: messagebox.showinfo(
+                    schedule(0, lambda: messagebox.showinfo(
                         t("busca.sem_resultado_titulo"), t("busca.sem_resultado")))
-                self.after(0, self._search_cancel_btn.pack_forget)
+                schedule(0, self._search_cancel_btn.pack_forget)
                 return
                 
             df = pd.DataFrame(records)
@@ -4328,26 +4343,31 @@ class BlicsaApp(ctk.CTk):
             else:
                 trail = t("search.trail", found=max(total_found_sum, baixados),
                           downloaded=baixados, reason=reason_ui)
-            if lang_filtered_total:
-                trail += f" · filtrados por idioma: {lang_filtered_total}"
+            if scanned_total and (filters.get("language") or filters.get("is_oa") is not None):
+                trail += t("search.local_filter_trail", scanned=scanned_total,
+                           language=lang_filtered_total, oa=oa_filtered_total, kept=baixados)
             if net_error_info:
                 trail += f" · interrompido ({net_error_info[0]}, página {net_error_info[1]}) por erro de rede — resultados parciais"
             log.info(f"[Search] {trail}")
-            self.after(0, lambda tr=trail: self._search_trail_lbl.configure(text=tr))
+            schedule(0, lambda tr=trail: self._search_trail_lbl.configure(text=tr))
 
-            # Backlog do projeto ativo: linha 'search' + JSON bruto p/ reuso offline.
-            if getattr(self, "_active_project", None):
+            # Preserve partial work in the project that started this search, even
+            # if another project has been opened while the request was pending.
+            if origin_project:
                 try:
-                    from core.project import save_search_raw
-                    rel = save_search_raw(self._active_project, df.to_dict("records"))
-                    self._backlog("search", {
+                    from core.project import save_search_raw, append_backlog
+                    rel = save_search_raw(origin_project, df.to_dict("records"))
+                    append_backlog(origin_project, "search", {
                         "provider": provider_name,
-                        "query": getattr(self, "_last_typed_query", "") or query,
+                        "query": typed_query,
                         "query_interpretada": query,
                         "filters": {k: v for k, v in (filters or {}).items() if k != "fields"} |
                                    ({"fields": list(map(list, filters["fields"]))} if (filters or {}).get("fields") else {}),
                         "encontrados": int(max(total_found_sum, baixados)),
                         "baixados": int(baixados),
+                        "examinados": scanned_total,
+                        "filtrados_idioma": lang_filtered_total,
+                        "filtrados_licenca": oa_filtered_total,
                         "stop_reason": stop_reason,
                         "arquivo": rel})
                 except Exception as e:
@@ -4409,7 +4429,7 @@ class BlicsaApp(ctk.CTk):
                         except Exception:
                             out.insert("1.0", text)
                         out.configure(state="disabled")
-                self.after(0, lambda: _set_out("Analisando os resultados em revisão…"))
+                schedule(0, lambda: _set_out("Analisando os resultados em revisão…"))
 
                 import threading
                 def _stream_worker_ai():
@@ -4419,7 +4439,7 @@ class BlicsaApp(ctk.CTk):
                             for chunk in analista.chat_history_stream(messages,
                                                                      temperature=0.7):
                                 full_response += chunk
-                                self.after(0, lambda r=full_response: _set_out(r))
+                                schedule(0, lambda r=full_response: _set_out(r))
                     except Exception as ex:
                         def _set_err(e=ex):
                             if out.winfo_exists():
@@ -4427,7 +4447,7 @@ class BlicsaApp(ctk.CTk):
                                 out.delete("1.0", "end")
                                 out.insert("1.0", f'{t("ai.error_title")}\n\n{t("ai.error_body")}\n{e}')
                                 out.configure(state="disabled")
-                        self.after(0, _set_err)
+                        schedule(0, _set_err)
                 _ThreadDaTela(target=_stream_worker_ai, daemon=True).start()
                 
             # Liga os callbacks reais aos lambdas do feed (criado em begin_feed).
@@ -4441,8 +4461,9 @@ class BlicsaApp(ctk.CTk):
                 merged.update(server_filters or {})
                 self.search_to_dataset(ls["query"], ls["provider"], ls["max_results"], merged)
 
-            self._feed_cbs = {"import": on_import_confirm, "cancel": on_cancel,
-                              "ai": on_ai_assistant, "refilter": on_refilter}
+            schedule(0, setattr, self, "_feed_cbs", {
+                "import": on_import_confirm, "cancel": on_cancel,
+                "ai": on_ai_assistant, "refilter": on_refilter})
 
             def finalize():
                 self._search_cancel_btn.pack_forget()
@@ -4460,18 +4481,25 @@ class BlicsaApp(ctk.CTk):
                 self._set_idle("Pronto para revisar")
                 self._switch_tab("review")
 
-            self.after(0, finalize)
+            schedule(0, finalize)
 
         except Exception as e:
             log.info(f"[Search Error] {e}")
-            self.after(0, self._set_idle, "Erro na busca")
+            schedule(0, self._set_idle, "Erro na busca")
             # Diagnóstico traduzido na tela; `Errno` e nome de exceção vão para o log.
             # Antes o usuário francês lia português por fora e `urlopen error [Errno 8]`
             # por dentro, sem nada dizendo "verifique sua conexão".
             from core.sources.base import diagnosticar_busca
             chave = diagnosticar_busca(e)
             log.info(f"[ERRO] busca: {type(e).__name__}: {e}  → {chave}\n")
-            self.after(0, lambda c=chave: messagebox.showerror(t("busca.erro_titulo"), t(c)))
+            message = str(e) if getattr(e, "i18n_key", "") else t(chave)
+            def finish_error():
+                fv = getattr(self, "search_feed_view", None)
+                if fv is not None:
+                    fv.finish_stream(records, message)
+                self._search_cancel_btn.pack_forget()
+            schedule(0, finish_error)
+            schedule(0, lambda m=message: messagebox.showerror(t("busca.erro_titulo"), m))
 
     def _pick_thesaurus(self):
         path = filedialog.askopenfilename(
@@ -4535,7 +4563,8 @@ class BlicsaApp(ctk.CTk):
             gen = NetworkGenerator(self._dataframe)
             field = self._field_var.get() if hasattr(self, "_field_var") else "keywords"
             _, counts, _, scores = gen.get_candidate_terms(
-                field=field, thesaurus=self._thesaurus)
+                field=field, thesaurus=self._thesaurus,
+                binary_count=self._binary_count_var.get())
             self._candidate_counts = counts
             self._candidate_scores = scores
             self.after(0, self._update_thresh_label)
@@ -4582,14 +4611,76 @@ class BlicsaApp(ctk.CTk):
 
     def _publish_sigma_map(self):
         """Escreve a versão atual do grafo para o mapa Sigma local."""
-        from core.sigma_exporter import export_sigma_json
+        from core.sigma_exporter import build_sigma_payload, write_sigma_payload
         from core.i18n import get_map_i18n
 
         sigma_path = self._serve_dir / "assets" / "graph.json"
-        export_sigma_json(self._generator.G, self._positions, str(sigma_path))
+        payload = build_sigma_payload(self._generator.G, self._positions)
+        payload = self._register_gallery_map(payload)
+        write_sigma_payload(payload, str(sigma_path))
         i18n_path = self._serve_dir / "assets" / "i18n.json"
         with open(i18n_path, "w", encoding="utf-8") as f:
             json.dump(get_map_i18n(), f, ensure_ascii=False)
+
+    def _register_gallery_map(self, payload):
+        from core.i18n import get_map_i18n
+        kinds = ('terms', 'authors', 'cocitation', 'coupling', 'citation', 'ipc')
+        kind = payload.get('meta', {}).get('analysis', {}).get('kind')
+        title = MAP_TYPES[kinds.index(kind)] if kind in kinds else self._map_type_var.get()
+        project = getattr(self, '_active_project', None)
+        name = getattr(self, '_active_project_name', None)
+        if name or project:
+            title += ' · ' + str(name or project)
+        return self._map_gallery.register(payload, get_map_i18n(), title, project=project)
+
+    def _save_map_to_gallery(self):
+        graph = getattr(self, '_graph', None)
+        if graph is None or graph.number_of_nodes() == 0:
+            messagebox.showwarning(t('map_gallery_save'), t('map_gallery_no_map'))
+            return
+        try:
+            from uuid import uuid4
+            from core.sigma_exporter import build_sigma_payload
+            published = self._register_gallery_map(build_sigma_payload(graph, self._positions))
+            capability = published['meta']['gallery']
+            self._map_gallery.save(capability['map_id'], capability['token'], capability['title'], {}, uuid4().hex)
+            self._consume_gallery_saves()
+        except Exception:
+            log.exception('[Galeria] Não foi possível salvar o mapa')
+            messagebox.showerror(t('map_gallery_save'), t('map_gallery_error'))
+        else:
+            messagebox.showinfo(t('map_gallery_save'), t('map_gallery_success'))
+
+    def _consume_gallery_saves(self, refresh=True):
+        gallery = getattr(self, '_map_gallery', None)
+        if gallery is None:
+            return
+        entries = gallery.drain_events()
+        for entry in entries:
+            if not entry.project:
+                continue
+            try:
+                from core.project import project_dir, append_backlog
+                from core.atomic_file import atomic_path
+                root = project_dir(entry.project)
+                # Do not recreate a project the user deleted after opening this map.
+                if not (root / 'project.blicsa').is_file():
+                    continue
+                destination = root / 'exports' / entry.path.name
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                with atomic_path(destination) as temporary:
+                    temporary.write_bytes(entry.path.read_bytes())
+                append_backlog(entry.project, 'map', {
+                    'formato': 'html', 'caminho_relativo': 'exports/' + entry.path.name,
+                    'titulo': entry.title})
+            except Exception:
+                log.exception('[Galeria] Mapa salvo; registro adicional do projeto indisponível')
+        if entries and refresh and hasattr(self, '_gallery_scroll'):
+            self._refresh_gallery()
+
+    def _poll_gallery_saves(self):
+        self._consume_gallery_saves()
+        self.after(300, self._poll_gallery_saves)
 
     def _open_term_review(self):
         """Tabela de termos revisável antes de gerar (passo 13 do guia do VOSviewer)."""
@@ -4877,12 +4968,17 @@ class BlicsaApp(ctk.CTk):
         if not self._mapping_lock.acquire(blocking=False):
             log.info("[Mapa] Já há um mapa sendo gerado; clique ignorado.\n")
             return
+        self._mapping_cancel.clear()
+        self.after(0, self._mapping_cancel_btn.grid)
         try:
             self._mapping_worker_impl(allowed_terms)
         finally:
+            self.after(0, self._mapping_cancel_btn.grid_remove)
             self._mapping_lock.release()
 
     def _mapping_worker_impl(self, allowed_terms: set[str] | None):
+        origin_context = getattr(self, "_project_context", None)
+        origin_dataframe = self._dataframe
         # Exclusões da lista revisável (passo 13 do guia): valem SEMPRE, inclusive quando o
         # chamador não passou uma seleção própria. Sem isso o botão "Revisar termos" seria
         # decorativo — o mapa sairia com os termos que o usuário acabou de descartar.
@@ -4949,9 +5045,11 @@ class BlicsaApp(ctk.CTk):
                         _, counts, _, _ = preview.get_candidate_terms(
                             field=self._field_var.get(), thesaurus=self._thesaurus,
                             extra_stop_words=extra_sw,
+                            binary_count=self._binary_count_var.get(),
                         )
                     passing = sum(1 for n in counts.values() if n >= self._min_occ_var.get())
-                    max_nodes = max(1, int(passing * pct / 100))
+                    from core.map_controls import combine_node_limits
+                    max_nodes = combine_node_limits(max_nodes, passing, pct)
                     log.info(f"[Top {pct}%] → {max_nodes} nós selecionados\n")
                 except ValueError:
                     pass
@@ -4966,7 +5064,7 @@ class BlicsaApp(ctk.CTk):
             maior_componente = self._prune_largest_var.get()
 
             def construir(limiar):
-                gen = NetworkGenerator(df)
+                gen = NetworkGenerator(df, cancel_event=self._mapping_cancel)
                 gen.clustering_algorithm = algoritmo
                 gen.clustering_resolution = resolucao
                 if map_type == MAP_TYPES[0]:
@@ -4979,6 +5077,7 @@ class BlicsaApp(ctk.CTk):
                         max_nodes=max_nodes,
                         allowed_terms=allowed_terms,
                         extra_stop_words=extra_sw,
+                        binary_count=self._binary_count_var.get(),
                     )
                 elif map_type == MAP_TYPES[1]:
                     gen.build_coauthorship_network(
@@ -5064,13 +5163,19 @@ class BlicsaApp(ctk.CTk):
                 except Exception as exc_rot:
                     log.warning("[Mapa] rótulos do OpenAlex indisponíveis: %s", exc_rot)
 
-            self._generator = gen
-            self._graph = gen.G
-
             log.info("[FA2] Calculando layout ForceAtlas2...")
             iters   = self._fa2_iter_var.get()
             linlog  = self._linlog_var.get()
-            self._positions = compute_fa2_layout(gen.G, iterations=iters, linlog=linlog)
+            self.after(0, self._set_busy, t("map.calculating_layout"))
+            positions = compute_fa2_layout(gen.G, iterations=iters, linlog=linlog,
+                                           cancel_event=self._mapping_cancel)
+            if (self._mapping_cancel.is_set()
+                    or self._dataframe is not origin_dataframe
+                    or getattr(self, "_project_context", None) is not origin_context):
+                raise InterruptedError("Map context was replaced")
+            self._generator = gen
+            self._graph = gen.G
+            self._positions = positions
 
             stats = gen.get_summary_stats()
             mode  = self._viz_mode_var.get()
@@ -5084,7 +5189,8 @@ class BlicsaApp(ctk.CTk):
                            "cluster_algorithm": self._cluster_alg_var.get()},
                 "nos": stats.get("total_nodes", 0),
                 "arestas": stats.get("total_edges", 0),
-                "clusters": stats.get("num_clusters", 0)})
+                "clusters": stats.get("num_clusters", 0),
+                "citation_matching": gen.G.graph.get("citation_matching", {})})
             plotly_color = self._plotly_mode_var.get()
 
             # O Sigma é a saída principal. A exportação PyVis legada é opcional:
@@ -5110,6 +5216,8 @@ class BlicsaApp(ctk.CTk):
             if self._api_key_var.get().strip() or os.environ.get("GROQ_API_KEY"):
                 self._show_ai_modal = False
                 self.after(200, lambda: _ThreadDaTela(target=self._trigger_map_ai_insights, daemon=True).start())
+        except InterruptedError:
+            self.after(0, self._set_idle, t("map.generation_cancelled"))
         except Exception as exc:
             log.info(f"[ERRO] {type(exc).__name__}: {exc}\n")
             # Mensagem escrita para gente; erro interno inesperado não vai cru para a tela.
@@ -6710,6 +6818,15 @@ class BlicsaApp(ctk.CTk):
     def _restore_project_data(self, project_data: dict):
         """Restaura config + corpus + layout/grafo a partir de um projeto carregado."""
         from core.matrix_builders import NetworkGenerator
+        # Invalidates callbacks even when the same slug is reopened. Workers keep
+        # their source context; they cannot publish over a newly loaded project.
+        self._project_context = object()
+        previous_search = getattr(self, "_search_cancel_event", None)
+        if previous_search is not None:
+            previous_search.set()
+        if hasattr(self, "_mapping_cancel"):
+            self._mapping_cancel.set()
+        self._browse_session = None
         # 1. Restore configuration
         config = project_data.get("config", {})
         setters: list[tuple] = [
@@ -7589,7 +7706,7 @@ class BlicsaApp(ctk.CTk):
             date_str = time.strftime("%d/%m/%Y %H:%M", time.localtime(mtime))
             name = titulo_da_galeria(fpath)
             
-            card = ctk.CTkFrame(self._gallery_scroll, fg_color=CARD_BG, border_width=1, border_color=INK, corner_radius=4)
+            card = ctk.CTkFrame(self._gallery_scroll, fg_color=CARD_BG, border_width=1, border_color=INK, corner_radius=0)
             card.pack(fill="x", padx=10, pady=5)
             
             info_f = ctk.CTkFrame(card, fg_color="transparent")
@@ -8272,6 +8389,45 @@ if __name__ == "__main__":
             app = BlicsaApp()  # constrói toda a UI e sobe o server local
             app.withdraw()     # não exige foco/janela visível
             print("[smoke] UI inicializada")
+            app._demo_no_browser = True
+            app._dataframe = pd.DataFrame({
+                "keywords": ["a; b; c", "a; b"], "year": [2020, 2024]})
+            app._map_type_var.set(MAP_TYPES[0])
+            app._counting_var.set("fractional")
+            app._assoc_var.set(False)
+            app._min_occ_var.set(1)
+            app._max_pct_var.set("")
+            app._max_nodes_var.set("100")
+            app._fa2_iter_var.set(25)
+            app._mapping_worker(None)
+            assert app._graph is not None and app._graph["a"]["b"]["weight"] == 1.5
+            assert app._graph.graph["analysis"]["counting"] == "fractional"
+            assert Path(MAP_PATH).exists(), "The packaged secondary HTML template is missing"
+            from core.project import save_blicsa_project, load_blicsa_project
+            probe_project = _probe_root / "roundtrip.blicsa"
+            save_blicsa_project(str(probe_project), app._dataframe, {}, app._positions,
+                                app._graph, {})
+            restored = load_blicsa_project(str(probe_project))
+            assert restored["G"]["a"]["b"]["weight"] == 1.5
+            import urllib.request
+            with urllib.request.urlopen(f"http://127.0.0.1:{app._local_server_port}/assets/graph.json", timeout=5) as response:
+                served = json.load(response)
+            assert served["meta"]["analysis"]["counting"] == "fractional"
+            capability = served['meta']['gallery']
+            origin = f'http://127.0.0.1:{app._local_server_port}'
+            gallery_request = urllib.request.Request(origin + '/api/gallery',
+                data=json.dumps({'map_id': capability['map_id'], 'title': 'Synthetic smoke map',
+                                 'request_id': 'smoke-gallery', 'view': {'mode': 'density'}}).encode(),
+                headers={'Content-Type': 'application/json', 'Origin': origin,
+                         'Authorization': 'Bearer ' + capability['token']})
+            with urllib.request.urlopen(gallery_request, timeout=5) as response:
+                gallery_result = json.load(response)
+            assert gallery_result['ok']
+            saved_html = (REPORTS_DIR / gallery_result['filename']).read_text(encoding='utf-8')
+            assert 'blicsa-map-data' in saved_html and 'window.BLICSA_VIEW' in saved_html
+            assert capability['token'] not in saved_html and 'src="map.js"' not in saved_html
+            app._consume_gallery_saves()
+            print("[smoke] Mapa fracionado, HTTP local, galeria offline e projeto salvo/reaberto OK")
             app.after(5000, app.destroy)  # fecha sozinho em ~5s
             app.mainloop()
             print("Smoke test passed: app subiu, locales/settings OK, UI fechada limpa.")

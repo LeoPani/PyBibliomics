@@ -6,6 +6,7 @@ import os
 import re
 import time
 import unicodedata
+from uuid import uuid4
 from datetime import datetime
 from pathlib import Path
 
@@ -110,7 +111,7 @@ def normalize_dataframe(df: pd.DataFrame) -> pd.DataFrame:
 #   project.blicsa   snapshot salvo (formato ZIP atual, intocado)
 #   backlog.jsonl    APPEND-ONLY, uma linha JSON por ação (fora do ZIP de
 #                    propósito: reescrever ZIP a cada ação convida corrupção)
-#   searches/        JSON bruto de cada busca (search_<ts>.json) p/ reuso offline
+#   searches/        JSON bruto de cada busca (nome único) p/ reuso offline
 #   exports/         saídas geradas (mapas, CSV, GML, XLSX)
 
 PROJECTS_DIR = Path.home() / "Blicsa" / "projects"
@@ -199,12 +200,13 @@ def load_backlog(slug: str, projects_dir=None) -> list:
 
 
 def save_search_raw(slug: str, records: list, projects_dir=None) -> str:
-    """Grava o JSON bruto de uma busca em searches/search_<ts>.json.
+    """Grava o JSON bruto completo num arquivo único, sem substituir outra busca.
     Retorna o caminho RELATIVO à pasta do projeto (vai no backlog)."""
     d = project_dir(slug, projects_dir)
     _scaffold(d)
-    rel = f"searches/search_{int(time.time())}.json"
-    with open(d / rel, "w", encoding="utf-8") as f:
+    from core.atomic_file import atomic_path
+    rel = f"searches/search_{uuid4().hex}.json"
+    with atomic_path(d / rel) as temporary, open(temporary, "w", encoding="utf-8") as f:
         json.dump(records, f, ensure_ascii=False)
     return rel
 
@@ -261,8 +263,8 @@ def save_blicsa_project(
         "saved_at": time.strftime("%Y-%m-%d %H:%M:%S")
     }
 
-    # Temporary directory or direct writing to zip
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+    from core.atomic_file import atomic_path
+    with atomic_path(path) as temporary, zipfile.ZipFile(temporary, "w", zipfile.ZIP_DEFLATED) as zf:
         # 1. Manifest
         zf.writestr("manifest.json", json.dumps(manifest, indent=2))
         
@@ -292,6 +294,8 @@ def save_blicsa_project(
         # 5. Network (Graph G)
         if G is not None:
             network_data = {
+                "attributes": dict(G.graph),
+                "directed": G.is_directed(),
                 "nodes": [{"id": str(n), "attributes": data} for n, data in G.nodes(data=True)],
                 "edges": [{"source": str(u), "target": str(v), "attributes": data} for u, v, data in G.edges(data=True)]
             }
@@ -382,7 +386,8 @@ def load_blicsa_project(path: str) -> dict:
         # Read Network (Graph)
         if "network.json" in zf.namelist():
             network_data = json.loads(_ler_entrada(zf, "network.json").decode("utf-8"))
-            G = nx.Graph()
+            G = nx.DiGraph() if network_data.get("directed", False) else nx.Graph()
+            G.graph.update(network_data.get("attributes", {}))
             for node in network_data.get("nodes", []):
                 G.add_node(node["id"], **node.get("attributes", {}))
             for edge in network_data.get("edges", []):

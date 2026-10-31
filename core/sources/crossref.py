@@ -4,7 +4,7 @@ import json
 import logging
 import re
 from typing import Iterator, Dict, Any, Optional, Callable
-from core.sources.base import SearchProvider
+from core.sources.base import SearchProvider, UnsupportedFilterError
 from core.document_types import normalize_document_type
 
 logger = logging.getLogger("CrossrefProvider")
@@ -59,6 +59,16 @@ def _nome_autor(a: Dict[str, Any]) -> str:
 class CrossrefProvider(SearchProvider):
     DISPLAY_NAME = "Crossref"
 
+    @staticmethod
+    def _filters(filters):
+        f = dict(filters or {})
+        kind = f.get("type")
+        if kind == "article":
+            f["type"] = "journal-article"
+        elif kind == "review":
+            raise UnsupportedFilterError("Crossref", "review")
+        return f
+
     def get_by_doi(self, doi: str, cancel_event=None) -> Optional[Dict[str, Any]]:
         """Consulta exata para conferir título e ano de uma referência com DOI."""
         raw = str(doi or "").strip()
@@ -84,7 +94,7 @@ class CrossrefProvider(SearchProvider):
         """Total de resultados (message.total-results) numa request barata (rows=0)."""
         import re
         params: Dict[str, Any] = {"rows": 0, "mailto": self.mailto}
-        f = filters or {}
+        f = self._filters(filters)
         fp = []
         if f.get("year_start"):
             fp.append(f"from-pub-date:{f['year_start']}-01-01")
@@ -145,7 +155,9 @@ class CrossrefProvider(SearchProvider):
         params: Dict[str, Any] = {"rows": max(1, min(100, int(per_page))),
                                   "offset": max(0, (max(1, int(page)) - 1) * int(per_page)),
                                   "mailto": self.mailto}
-        f = filters or {}
+        f = self._filters(filters)
+        if f.get("language") or f.get("is_oa") is not None:
+            raise UnsupportedFilterError("Crossref", "language / open access (use import)")
         fp = []
         if f.get("year_start"):
             fp.append(f"from-pub-date:{f['year_start']}-01-01")
@@ -159,7 +171,7 @@ class CrossrefProvider(SearchProvider):
             (f.get("sort") or sort) or "")
         if ordem:
             params["sort"] = ordem
-            params["order"] = "desc"
+            params["order"] = "asc" if f.get("order") == "asc" else "desc"
         if query.strip():
             q = _re.sub(r'\b(AND|OR|NOT)\b', ' ', query, flags=_re.IGNORECASE)
             q = _re.sub(r'[\(\)]', ' ', q)
@@ -181,9 +193,13 @@ class CrossrefProvider(SearchProvider):
     ) -> Iterator[Dict[str, Any]]:
         base_url = "https://api.crossref.org/works"
 
+        filters = self._filters(filters)
+
         # BUG-02: Crossref não filtra idioma de forma confiável -> filtro client-side.
         wanted_lang = (filters or {}).get("language")
         self.language_filtered_count = 0
+        self.oa_filtered_count = 0
+        self.records_scanned = 0
 
         # Build filters
         filter_parts = []
@@ -220,10 +236,10 @@ class CrossrefProvider(SearchProvider):
         _sort = (filters or {}).get("sort")
         if _sort == "citations":
             params["sort"] = "is-referenced-by-count"
-            params["order"] = "desc"
+            params["order"] = "asc" if filters.get("order") == "asc" else "desc"
         elif _sort == "date":
             params["sort"] = "published"
-            params["order"] = "desc"
+            params["order"] = "asc" if filters.get("order") == "asc" else "desc"
 
         # Crossref politeness
         params["mailto"] = self.mailto
@@ -250,6 +266,9 @@ class CrossrefProvider(SearchProvider):
                 # no_cache: o cursor de scroll do Crossref repete a URL entre páginas.
                 raw_data = self.fetch_url(url, cancel_event=cancel_event, no_cache=True)
                 data = json.loads(raw_data)
+            except InterruptedError:
+                self.stop_reason = "cancelado"
+                raise
             except Exception as e:
                 self.stop_reason = f"erro de rede na página {self.pages_fetched}: {e}"
                 self.stop_error = True
@@ -271,51 +290,14 @@ class CrossrefProvider(SearchProvider):
                 if count_fetched >= max_results:
                     break
 
-                has_cc_license = False
-                licenses = w.get("license", [])
-                for lic in licenses:
-                    url_lic = lic.get("URL", "")
-                    if "creative-commons" in url_lic.lower() or "creativecommons" in url_lic.lower():
-                        has_cc_license = True
-                        break
-
-                # Post-filter Open Access in Python for Crossref if requested
-                if filters and filters.get("is_oa") is not None:
-                    if filters["is_oa"] and not has_cc_license:
-                        continue
-                    if not filters["is_oa"] and has_cc_license:
-                        continue
-
-                authors = "; ".join(
-                    n for n in (_nome_autor(a) for a in w.get("author", [])) if n)
-                
-                issued = (w.get("issued") or {}).get("date-parts", [[0]])[0]
-                year = issued[0] if issued else 0
-                title = " ".join(w.get("title", [""]))
-                source = " ".join(w.get("container-title", [""]))
-                kws = "; ".join(w.get("subject", []))
-                abstract = re.sub(r"<[^>]+>", " ", w.get("abstract", "") or "").strip()
-                
-                refs = "; ".join(
-                    r.get("DOI", "") for r in w.get("reference", []) if r.get("DOI")
-                )
-
-                record = {
-                    "authors":    authors,
-                    "title":      title,
-                    "year":       int(year or 0),
-                    "source":     source,
-                    "document_type": normalize_document_type(w.get("type")),
-                    "keywords":   kws,
-                    "abstract":   abstract,
-                    "citations":  int(w.get("is-referenced-by-count", 0)),
-                    "doi":        (w.get("DOI", "") or "").strip(),
-                    "references": refs,
-                    "origin":     "Crossref",
-                    "language":   str(w.get("language") or ""),
-                    "is_oa":      has_cc_license,
-                    "oa_url":     "" # Not provided as a direct download link by crossref usually
-                }
+                if cancel_event and cancel_event.is_set():
+                    self.stop_reason = "cancelado"
+                    raise InterruptedError("Search cancelled by user")
+                self.records_scanned += 1
+                record = self._normalize_item(w)
+                if filters.get("is_oa") is not None and bool(filters["is_oa"]) != record["is_oa"]:
+                    self.oa_filtered_count += 1
+                    continue
 
                 # Filtro de idioma client-side (BUG-02): descartados são CONTADOS.
                 if wanted_lang and not _record_matches_language(record, wanted_lang):

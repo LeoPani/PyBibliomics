@@ -2,7 +2,7 @@
 
 *English version: [installation.md](installation.md)*
 
-**Requisito comum: Python 3.11 ou superior.** As bibliotecas científicas fixadas
+**Para rodar a partir do código: Python 3.11 ou superior.** O executável pronto dispensa Python. As bibliotecas científicas fixadas
 (`numpy`, `pandas`, `scipy`, `networkx`) declaram `requires-python >=3.11`; em 3.10 o
 `pip install` falha ao resolver as dependências.
 
@@ -19,9 +19,11 @@ Não precisa de Python instalado.
 
 ### Windows
 
-1. Baixe `Blicsa-windows.exe`.
+1. Baixe `Blicsa.exe`. É um executável portátil: salve em uma pasta e abra, sem instalar Python.
 2. Execute. O SmartScreen pode avisar que o publicador é desconhecido — é esperado, o
    executável não tem assinatura de código. Clique em **Mais informações → Executar assim mesmo**.
+3. Para atualizar, feche a cópia antiga e substitua o executável. Seus projetos salvos ficam
+   na pasta `Blicsa` do seu usuário e não são apagados ao substituir o programa.
 
 ### macOS
 

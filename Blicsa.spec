@@ -2,8 +2,16 @@ import sys
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_all
 import os
+import json
+from pathlib import Path
+from core.build_info import make_build_info
 
-datas = []
+build_info = make_build_info(Path(SPECPATH))
+build_info_path = Path(workpath) / 'build-info.json'
+build_info_path.parent.mkdir(parents=True, exist_ok=True)
+build_info_path.write_text(json.dumps(build_info, indent=2))
+
+datas = [(str(build_info_path), 'assets')]
 binaries = []
 hiddenimports = []
 
@@ -22,6 +30,10 @@ if os.path.exists('docs/sample_dataset.csv'):
 tmp_ret = collect_all('customtkinter')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 tmp_ret = collect_all('tkinterdnd2')
+datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
+# PyVis loads its Jinja template and inline JS/CSS at runtime. Import analysis
+# alone does not include these files, leaving packaged HTML exports broken.
+tmp_ret = collect_all('pyvis')
 datas += tmp_ret[0]; binaries += tmp_ret[1]; hiddenimports += tmp_ret[2]
 
 hiddenimports += [
@@ -173,8 +185,11 @@ app = BUNDLE(
     bundle_identifier='io.github.leopani.blicsa',
     info_plist={
         'CFBundleDisplayName': 'Blicsa Beta',
-        'CFBundleShortVersionString': '2.1.0',
+        'CFBundleShortVersionString': build_info['version'].split('-')[0],
         'CFBundleVersion': '2.1.0.1',
+        'BlicsaSourceVersion': build_info['version'],
+        'BlicsaSourceSHA256': build_info['source_sha256'],
+        'BlicsaBuiltAt': build_info['built_at'],
         'BlicsaReleaseChannel': 'beta',
         'NSHighResolutionCapable': True,
     },

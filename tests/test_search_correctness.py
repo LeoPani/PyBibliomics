@@ -161,7 +161,11 @@ def test_schema_consistency_across_providers_offline():
 
     # O contrato bibliográfico é comum; o identificador de obra é um metadado próprio
     # do OpenAlex, preservado para verificar referências sem adivinhar por título.
-    assert set(cr) == set(pm) == PROVIDER_KEYS
+    assert set(cr) == PROVIDER_KEYS
+    assert set(pm) == PROVIDER_KEYS | {"publication_date", "electronic_publication_date", "year_online"}
+    assert isinstance(pm["publication_date"], str)
+    assert isinstance(pm["electronic_publication_date"], str)
+    assert isinstance(pm["year_online"], int)
     assert set(oa) == PROVIDER_KEYS | {"openalex_id"}
     assert oa["openalex_id"].startswith("https://openalex.org/W")
 

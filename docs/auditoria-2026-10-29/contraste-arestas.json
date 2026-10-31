@@ -1,0 +1,89 @@
+{
+  "method": "Midpoint of each visible edge, 5x5 pixels; maximum mean channel darkness versus paper. Acceptance >15/255. Synthetic sparse networks only; no WCAG claim.",
+  "measurements": [
+    {
+      "phase": "before",
+      "case": "fracionada_autores",
+      "edge": "e0",
+      "darkness": 0.0,
+      "passed": false
+    },
+    {
+      "phase": "before",
+      "case": "fracionada_autores",
+      "edge": "e1",
+      "darkness": 0.0,
+      "passed": false
+    },
+    {
+      "phase": "before",
+      "case": "fracionada_autores",
+      "edge": "e2",
+      "darkness": 0.0,
+      "passed": false
+    },
+    {
+      "phase": "before",
+      "case": "fracionada_autores",
+      "edge": "e3",
+      "darkness": 0.0,
+      "passed": false
+    },
+    {
+      "phase": "before",
+      "case": "fracionada_termos",
+      "edge": "e0",
+      "darkness": 0.0,
+      "passed": false
+    },
+    {
+      "phase": "before",
+      "case": "citacao_identificada",
+      "edge": "e0",
+      "darkness": 6.0,
+      "passed": false
+    },
+    {
+      "phase": "after",
+      "case": "fracionada_autores",
+      "edge": "e0",
+      "darkness": 31.0,
+      "passed": true
+    },
+    {
+      "phase": "after",
+      "case": "fracionada_autores",
+      "edge": "e1",
+      "darkness": 33.666666666666664,
+      "passed": true
+    },
+    {
+      "phase": "after",
+      "case": "fracionada_autores",
+      "edge": "e2",
+      "darkness": 30.0,
+      "passed": true
+    },
+    {
+      "phase": "after",
+      "case": "fracionada_autores",
+      "edge": "e3",
+      "darkness": 29.666666666666668,
+      "passed": true
+    },
+    {
+      "phase": "after",
+      "case": "fracionada_termos",
+      "edge": "e0",
+      "darkness": 23.333333333333332,
+      "passed": true
+    },
+    {
+      "phase": "after",
+      "case": "citacao_identificada",
+      "edge": "e0",
+      "darkness": 24.0,
+      "passed": true
+    }
+  ]
+}

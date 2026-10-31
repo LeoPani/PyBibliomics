@@ -229,7 +229,14 @@ def test_janela_baixa_em_segundo_plano_e_mostra_a_trilha(app, monkeypatch, tmp_p
             w._command()
         pilha.extend(w.winfo_children())
     app.after(20, app._pdf_iniciar)
-    app.after(800, app.quit)
+    deadline = _t.monotonic() + 10
+    def wait_for_completion():
+        text = " ".join(_textos(dlg))
+        if ("Abrir pasta" in text and "Abrir relatório" in text) or _t.monotonic() >= deadline:
+            app.quit()
+        else:
+            app.after(20, wait_for_completion)
+    app.after(20, wait_for_completion)
     app.mainloop()
     texto = " ".join(_textos(dlg))
     assert threads_tk == [False], "o download rodou na thread da interface"

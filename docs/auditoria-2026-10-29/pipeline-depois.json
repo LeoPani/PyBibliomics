@@ -1,0 +1,93 @@
+{
+  "python": "3.14.7",
+  "system": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "hash_seed": 0,
+  "repetitions": 3,
+  "layout_iterations": 100,
+  "rows": [
+    {
+      "docs": 1000,
+      "repeat": 1,
+      "corpus_sha256": "201df2e8a1ca08f87758ca630fd8ae7ae62d1b43631a0b0fd3c7efc847b467f7",
+      "extraction_s": 0.6232042498886585,
+      "network_s": 0.17611304204910994,
+      "nodes": 104,
+      "edges": 1441,
+      "network_sha256": "08e5498ad7347dd2fd56c38c67f6e66c56c61d5ed73f4bee88cca7f73e8f3ea3",
+      "layout_s": 0.5484671250451356,
+      "payload_s": 0.5002220841124654,
+      "total_s": 1.8518465410452336,
+      "peak_mb": 8.841075897216797
+    },
+    {
+      "docs": 1000,
+      "repeat": 2,
+      "corpus_sha256": "201df2e8a1ca08f87758ca630fd8ae7ae62d1b43631a0b0fd3c7efc847b467f7",
+      "extraction_s": 0.6207774579524994,
+      "network_s": 0.1746709579601884,
+      "nodes": 104,
+      "edges": 1441,
+      "network_sha256": "08e5498ad7347dd2fd56c38c67f6e66c56c61d5ed73f4bee88cca7f73e8f3ea3",
+      "layout_s": 0.3919969170819968,
+      "payload_s": 0.4978986249770969,
+      "total_s": 1.6891937090549618,
+      "peak_mb": 2.8505735397338867
+    },
+    {
+      "docs": 1000,
+      "repeat": 3,
+      "corpus_sha256": "201df2e8a1ca08f87758ca630fd8ae7ae62d1b43631a0b0fd3c7efc847b467f7",
+      "extraction_s": 0.623020791914314,
+      "network_s": 0.17488929186947644,
+      "nodes": 104,
+      "edges": 1441,
+      "network_sha256": "08e5498ad7347dd2fd56c38c67f6e66c56c61d5ed73f4bee88cca7f73e8f3ea3",
+      "layout_s": 0.3914169170893729,
+      "payload_s": 0.5005430830642581,
+      "total_s": 1.6937338749412447,
+      "peak_mb": 2.875790596008301
+    },
+    {
+      "docs": 5000,
+      "repeat": 1,
+      "corpus_sha256": "8c14df80075c948e43c28475cecfb46fcd5a1bf4bbf1860e64878058954d0a45",
+      "extraction_s": 3.0596169580239803,
+      "network_s": 0.6273237920831889,
+      "nodes": 125,
+      "edges": 2680,
+      "network_sha256": "c24024ae1a507dda63e4204f44074867b9bc51c88df3e84d8c75ccf0146f4ec6",
+      "layout_s": 0.5179055000189692,
+      "payload_s": 0.6199262090958655,
+      "total_s": 4.8317474578507245,
+      "peak_mb": 13.638195991516113
+    },
+    {
+      "docs": 5000,
+      "repeat": 2,
+      "corpus_sha256": "8c14df80075c948e43c28475cecfb46fcd5a1bf4bbf1860e64878058954d0a45",
+      "extraction_s": 3.0278954999521375,
+      "network_s": 0.6330809171777219,
+      "nodes": 125,
+      "edges": 2680,
+      "network_sha256": "c24024ae1a507dda63e4204f44074867b9bc51c88df3e84d8c75ccf0146f4ec6",
+      "layout_s": 0.5167660000734031,
+      "payload_s": 0.6222055829130113,
+      "total_s": 4.807032541139051,
+      "peak_mb": 13.655070304870605
+    },
+    {
+      "docs": 5000,
+      "repeat": 3,
+      "corpus_sha256": "8c14df80075c948e43c28475cecfb46fcd5a1bf4bbf1860e64878058954d0a45",
+      "extraction_s": 3.0507111251354218,
+      "network_s": 0.6405247908551246,
+      "nodes": 125,
+      "edges": 2680,
+      "network_sha256": "c24024ae1a507dda63e4204f44074867b9bc51c88df3e84d8c75ccf0146f4ec6",
+      "layout_s": 0.5156189580447972,
+      "payload_s": 0.6191394999623299,
+      "total_s": 4.833053333917633,
+      "peak_mb": 13.645917892456055
+    }
+  ]
+}

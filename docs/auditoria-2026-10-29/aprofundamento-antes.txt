@@ -1,0 +1,204 @@
+FFF..FFF..FFFFF.                                                         [100%]
+=================================== FAILURES ===================================
+______ test_fractional_coauthorship_matches_published_four_author_example ______
+
+    def test_fractional_coauthorship_matches_published_four_author_example():
+        df = pd.DataFrame({'authors': ['A1; A2; A3', 'A1; A3', 'A2; A4']})
+        g = NetworkGenerator(df).build_coauthorship_network(1, 'fractional')
+>       assert dict(((a, b), d['weight']) for a, b, d in g.edges(data=True)) == {
+            ('A1', 'A2'): .5, ('A1', 'A3'): 1.5,
+            ('A2', 'A3'): .5, ('A2', 'A4'): 1,
+        }
+E       AssertionError: assert {('A1', 'A2')...', 'A4'): 0.5} == {('A1', 'A2')...A2', 'A4'): 1}
+E         
+E         Differing items:
+E         {('A1', 'A3'): 0.8333} != {('A1', 'A3'): 1.5}
+E         {('A2', 'A3'): 0.3333} != {('A2', 'A3'): 0.5}
+E         {('A2', 'A4'): 0.5} != {('A2', 'A4'): 1}
+E         {('A1', 'A2'): 0.3333} != {('A1', 'A2'): 0.5}
+E         Use -v to get more diff
+
+tests/test_audit_scientific.py:18: AssertionError
+______ test_fractional_link_is_independent_of_display_threshold[authors] _______
+
+network = 'authors'
+
+    @pytest.mark.parametrize('network', ['authors', 'keywords'])
+    def test_fractional_link_is_independent_of_display_threshold(network):
+        df = pd.DataFrame({network: ['a; b; c', 'a; b']})
+        gen = NetworkGenerator(df)
+        if network == 'authors':
+            whole = gen.build_coauthorship_network(1, 'fractional').copy()
+            selected = gen.build_coauthorship_network(2, 'fractional')
+        else:
+            whole = gen.build_keyword_cooccurrence(1, 'fractional', False).copy()
+            selected = gen.build_keyword_cooccurrence(2, 'fractional', False)
+>       assert whole['a']['b']['weight'] == 1.5
+E       assert 0.8333 == 1.5
+
+tests/test_audit_scientific.py:34: AssertionError
+______ test_fractional_link_is_independent_of_display_threshold[keywords] ______
+
+network = 'keywords'
+
+    @pytest.mark.parametrize('network', ['authors', 'keywords'])
+    def test_fractional_link_is_independent_of_display_threshold(network):
+        df = pd.DataFrame({network: ['a; b; c', 'a; b']})
+        gen = NetworkGenerator(df)
+        if network == 'authors':
+            whole = gen.build_coauthorship_network(1, 'fractional').copy()
+            selected = gen.build_coauthorship_network(2, 'fractional')
+        else:
+            whole = gen.build_keyword_cooccurrence(1, 'fractional', False).copy()
+            selected = gen.build_keyword_cooccurrence(2, 'fractional', False)
+>       assert whole['a']['b']['weight'] == 1.5
+E       assert 0.8333 == 1.5
+
+tests/test_audit_scientific.py:34: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[Engine] 3 nós · 3 arestas · campo=keywords · método=fractional · strength=não
+
+[Engine] 2 nós · 1 arestas · campo=keywords · método=fractional · strength=não
+
+____ test_searches_finishing_in_same_clock_tick_keep_their_own_raw_records _____
+
+tmp_path = PosixPath('/private/var/folders/vp/tjt27lqd1ml9zk0ph7hdbdvm0000gn/T/pytest-of-leopani/pytest-111/test_searches_finishing_in_sam0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x115255650>
+
+    def test_searches_finishing_in_same_clock_tick_keep_their_own_raw_records(tmp_path, monkeypatch):
+        monkeypatch.setattr(project.time, 'time', lambda: 1234)
+        monkeypatch.setattr(project.time, 'time_ns', lambda: 1234000000000)
+        first = project.save_search_raw('synthetic', [{'title': 'First'}], tmp_path)
+        second = project.save_search_raw('synthetic', [{'title': 'Second'}], tmp_path)
+>       assert first != second
+E       AssertionError: assert 'searches/search_1234.json' != 'searches/search_1234.json'
+
+tests/test_audit_scientific.py:58: AssertionError
+__________ test_failed_search_serialization_leaves_no_partial_history __________
+
+tmp_path = PosixPath('/private/var/folders/vp/tjt27lqd1ml9zk0ph7hdbdvm0000gn/T/pytest-of-leopani/pytest-111/test_failed_search_serializati0')
+
+    def test_failed_search_serialization_leaves_no_partial_history(tmp_path):
+        first = project.save_search_raw('synthetic', [{'title': 'Keep'}], tmp_path)
+        directory = tmp_path / 'synthetic' / 'searches'
+        before = {p.name: p.read_bytes() for p in directory.iterdir()}
+        with pytest.raises(TypeError):
+            project.save_search_raw('synthetic', [{'invalid': object()}], tmp_path)
+>       assert {p.name: p.read_bytes() for p in directory.iterdir()} == before
+E       assert {'search_1793...{"invalid": '} == {'search_1793...e": "Keep"}]'}
+E         
+E         Differing items:
+E         {'search_1793268323.json': b'[{"invalid": '} != {'search_1793268323.json': b'[{"title": "Keep"}]'}
+E         Use -v to get more diff
+
+tests/test_audit_scientific.py:69: AssertionError
+________ test_ambiguous_surname_year_does_not_invent_a_direct_citation _________
+
+    def test_ambiguous_surname_year_does_not_invent_a_direct_citation():
+        g = NetworkGenerator(citation_corpus('Silva, 2020')).build_direct_citation_network()
+>       assert g.number_of_edges() == 0
+E       assert 1 == 0
+E        +  where 1 = number_of_edges()
+E        +    where number_of_edges = <networkx.classes.digraph.DiGraph object at 0x115142660>.number_of_edges
+
+tests/test_audit_scientific.py:85: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[Citação Direta] 2 nós · 1 arestas
+
+_____ test_exact_doi_disambiguates_same_surname_and_year[doi:10.1234/one] ______
+
+reference = 'doi:10.1234/one'
+
+    @pytest.mark.parametrize('reference', [
+        '10.1234/one', 'https://doi.org/10.1234/ONE',
+        'doi:10.1234/one', 'Silva J, 2020, JOURNAL, DOI 10.1234/one',
+    ])
+    def test_exact_doi_disambiguates_same_surname_and_year(reference):
+        g = NetworkGenerator(citation_corpus(reference)).build_direct_citation_network()
+>       assert set(g.edges()) == {('costa (2024)', 'silva (2020)')}
+E       AssertionError: assert set() == {('costa (202...ilva (2020)')}
+E         
+E         Extra items in the right set:
+E         ('costa (2024)', 'silva (2020)')
+E         Use -v to get more diff
+
+tests/test_audit_scientific.py:94: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[Citação Direta] 0 nós · 0 arestas
+
+_ test_exact_doi_disambiguates_same_surname_and_year[Silva J, 2020, JOURNAL, DOI 10.1234/one] _
+
+reference = 'Silva J, 2020, JOURNAL, DOI 10.1234/one'
+
+    @pytest.mark.parametrize('reference', [
+        '10.1234/one', 'https://doi.org/10.1234/ONE',
+        'doi:10.1234/one', 'Silva J, 2020, JOURNAL, DOI 10.1234/one',
+    ])
+    def test_exact_doi_disambiguates_same_surname_and_year(reference):
+        g = NetworkGenerator(citation_corpus(reference)).build_direct_citation_network()
+>       assert set(g.edges()) == {('costa (2024)', 'silva (2020)')}
+E       AssertionError: assert {('costa (202...a (2020) #1')} == {('costa (202...ilva (2020)')}
+E         
+E         Extra items in the left set:
+E         ('costa (2024)', 'silva (2020) #1')
+E         Extra items in the right set:
+E         ('costa (2024)', 'silva (2020)')
+E         Use -v to get more diff
+
+tests/test_audit_scientific.py:94: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[Citação Direta] 2 nós · 1 arestas
+
+________ test_unknown_doi_does_not_fall_back_to_unrelated_surname_year _________
+
+    def test_unknown_doi_does_not_fall_back_to_unrelated_surname_year():
+        df = citation_corpus('Silva, 2020, DOI 10.9999/outside').drop(index=1)
+        g = NetworkGenerator(df).build_direct_citation_network()
+>       assert g.number_of_edges() == 0
+E       assert 1 == 0
+E        +  where 1 = number_of_edges()
+E        +    where number_of_edges = <networkx.classes.digraph.DiGraph object at 0x10cfb7ad0>.number_of_edges
+
+tests/test_audit_scientific.py:100: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[Citação Direta] 2 nós · 1 arestas
+
+_________ test_duplicate_corpus_identifier_is_not_resolved_arbitrarily _________
+
+    def test_duplicate_corpus_identifier_is_not_resolved_arbitrarily():
+        g = NetworkGenerator(citation_corpus('10.1234/one', duplicate_doi=True)).build_direct_citation_network()
+>       assert g.number_of_edges() == 0
+E       assert 1 == 0
+E        +  where 1 = number_of_edges()
+E        +    where number_of_edges = <networkx.classes.digraph.DiGraph object at 0x1151c9f20>.number_of_edges
+
+tests/test_audit_scientific.py:105: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[Citação Direta] 2 nós · 1 arestas
+
+_______ test_doi_aliases_within_one_reference_list_count_as_one_citation _______
+
+    def test_doi_aliases_within_one_reference_list_count_as_one_citation():
+        g = NetworkGenerator(citation_corpus(
+            '10.1234/one; https://doi.org/10.1234/one')).build_direct_citation_network()
+        assert set(g.edges()) == {('costa (2024)', 'silva (2020)')}
+>       assert g['costa (2024)']['silva (2020)']['weight'] == 1
+E       assert 2 == 1
+
+tests/test_audit_scientific.py:112: AssertionError
+----------------------------- Captured stdout call -----------------------------
+[Citação Direta] 2 nós · 1 arestas
+
+=========================== short test summary info ============================
+FAILED tests/test_audit_scientific.py::test_fractional_coauthorship_matches_published_four_author_example
+FAILED tests/test_audit_scientific.py::test_fractional_link_is_independent_of_display_threshold[authors]
+FAILED tests/test_audit_scientific.py::test_fractional_link_is_independent_of_display_threshold[keywords]
+FAILED tests/test_audit_scientific.py::test_searches_finishing_in_same_clock_tick_keep_their_own_raw_records
+FAILED tests/test_audit_scientific.py::test_failed_search_serialization_leaves_no_partial_history
+FAILED tests/test_audit_scientific.py::test_ambiguous_surname_year_does_not_invent_a_direct_citation
+FAILED tests/test_audit_scientific.py::test_exact_doi_disambiguates_same_surname_and_year[doi:10.1234/one]
+FAILED tests/test_audit_scientific.py::test_exact_doi_disambiguates_same_surname_and_year[Silva J, 2020, JOURNAL, DOI 10.1234/one]
+FAILED tests/test_audit_scientific.py::test_unknown_doi_does_not_fall_back_to_unrelated_surname_year
+FAILED tests/test_audit_scientific.py::test_duplicate_corpus_identifier_is_not_resolved_arbitrarily
+FAILED tests/test_audit_scientific.py::test_doi_aliases_within_one_reference_list_count_as_one_citation
+11 failed, 5 passed in 1.15s

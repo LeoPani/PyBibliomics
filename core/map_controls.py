@@ -57,6 +57,14 @@ def cluster_sizes(G: nx.Graph) -> dict[int, int]:
     return dict(sorted(contagem.items(), key=lambda kv: (-kv[1], kv[0])))
 
 
+def combine_node_limits(max_nodes: int, passing: int, percent: float) -> int:
+    """Intersect the explicit node cap with the optional percentage cap."""
+    if passing <= 0 or percent <= 0:
+        return max_nodes
+    percentage_cap = max(1, int(passing * percent / 100))
+    return min(max_nodes, percentage_cap) if max_nodes > 0 else percentage_cap
+
+
 def prune_network(
     G: nx.Graph, *, remove_isolated: bool = False, largest_component: bool = False
 ) -> tuple[int, int]:
@@ -69,8 +77,9 @@ def prune_network(
     isolated = list(nx.isolates(G)) if remove_isolated else []
     G.remove_nodes_from(isolated)
     removed_component = 0
-    if largest_component and G.number_of_nodes() > 0 and not nx.is_connected(G):
-        largest = max(nx.connected_components(G), key=len)
+    projection = G.to_undirected(as_view=True) if G.is_directed() else G
+    if largest_component and G.number_of_nodes() > 0 and not nx.is_connected(projection):
+        largest = max(nx.connected_components(projection), key=len)
         removed = [node for node in G if node not in largest]
         removed_component = len(removed)
         G.remove_nodes_from(removed)
@@ -247,7 +256,7 @@ def export_svg(
                                "avg_citations": "citations_mean"}.get(metric, "occurrence"))
                for n in nos]
     validos = [float(v) for v in valores
-               if v is not None and not (isinstance(v, float) and math.isnan(v)) and float(v) != 0]
+               if v is not None and not (isinstance(v, float) and math.isnan(v)) and math.isfinite(float(v)) and (metric != "avg_year" or float(v) != 0)]
     vmin, vmax = (min(validos), max(validos)) if validos else (0.0, 1.0)
 
     partes: list[str] = [
@@ -263,6 +272,11 @@ def export_svg(
             partes.append(_pattern_def(f"pat{c}", print_pattern_for(c)))
         partes.append("</defs>")
 
+    if G.is_directed():
+        partes.append(f'<defs><marker id="citation-arrow" viewBox="0 0 10 10" '
+                      f'refX="10" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+                      f'<path d="M 0 0 L 10 5 L 0 10 z" fill="{tinta}"/></marker></defs>')
+
     arestas = sorted(G.edges(data=True), key=lambda e: float(e[2].get("weight", 1) or 1),
                      reverse=True)
     if max_edges:
@@ -275,8 +289,17 @@ def export_svg(
             x1, y1 = px(u)
             x2, y2 = px(v)
             esp = 0.2 + 1.6 * ((float(d.get("weight", 1) or 1) - w_min) / w_span)
+            arrow = ""
+            if G.is_directed():
+                distance = math.hypot(x2 - x1, y2 - y1)
+                radius = 5 + 14 * ((float(G.nodes[v].get("size", 10) or 10) - s_min) / s_span)
+                if distance:
+                    x2 -= (x2 - x1) * radius / distance
+                    y2 -= (y2 - y1) * radius / distance
+                arrow = ' marker-end="url(#citation-arrow)"'
+                esp = max(1.0, esp)
             partes.append(f'<line x1="{x1:.1f}" y1="{y1:.1f}" x2="{x2:.1f}" y2="{y2:.1f}" '
-                          f'stroke-width="{esp:.2f}"/>')
+                          f'stroke-width="{esp:.2f}"{arrow}/>')
         partes.append("</g>")
 
     for n in nos:
@@ -286,7 +309,7 @@ def export_svg(
         if mode == "overlay":
             bruto = attr.get({"avg_year": "year_mean",
                               "avg_citations": "citations_mean"}.get(metric, "occurrence"))
-            valor = None if (bruto is None or float(bruto or 0) == 0) else float(bruto)
+            valor = None if (bruto is None or (metric == "avg_year" and float(bruto or 0) == 0)) else float(bruto)
             cor = overlay_color(valor, vmin, vmax)
         elif theme == "print":
             cor = f"url(#pat{int(attr.get('group', 0) or 0)})"

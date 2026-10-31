@@ -4,6 +4,32 @@ All notable changes to this project will be documented in this file.
 
 ## [Não lançado]
 
+## [2.1.0-beta.5] - 2026-10-30
+
+### Adicionado
+- Salvar na galeria diretamente na janela do mapa, com nome editável, confirmação e
+  reabertura offline. A cópia preserva o grafo, os pesos, as posições, o idioma e a vista
+  escolhida, incluindo câmera, linha do tempo, modo, busca e filtros de clusters.
+- Explicações de cálculo e de cada ligação no mapa, com identificação de correspondências
+  aproximadas em citações e aviso quando um arquivo antigo não registra o método.
+- Identificação verificável das fontes no executável e diagnósticos com dados temporários.
+
+### Corrigido
+- Filtros, ordenação crescente e contagens das buscas; respostas antigas deixam de substituir
+  uma nova consulta. Filtros indisponíveis são informados, sem repetir uma busca sem filtros.
+- Crossref traduz o tipo article para journal-article. Idioma e licença CC usam filtragem
+  local na importação, com contagens explícitas; a busca bibliográfica continua ampla.
+- PubMed agrupa a consulta antes de combinar filtros e mostra a data online separada da
+  data impressa quando os anos diferem.
+- Contagem fracionada das redes, pesos no layout e na exportação secundária e preservação da
+  direção nas citações. Recalcular redes antigas pode produzir pesos corrigidos.
+- Salvamento atômico de projetos e mapas, nomes únicos para buscas e vínculo das operações
+  ao projeto em que foram iniciadas. Cancelar o cálculo preserva o mapa anterior.
+- Mapas salvos por abas antigas usam seu próprio snapshot; novas tentativas não duplicam
+  arquivos. A galeria se atualiza automaticamente e mantém o histórico no projeto de origem.
+- Recursos da exportação HTML incluídos no pacote; tamanho de nós legados sem métrica corrigido.
+- Documentação de instalação do Windows passa a usar o nome real do arquivo, Blicsa.exe.
+
 ### Corrigido
 - Busca: um erro no meio do download refazia a busca inteira **sem os filtros** (sem Cancelar)
   e somava os resultados aos já baixados. Agora os filtros são decididos pela assinatura do

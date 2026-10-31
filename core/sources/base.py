@@ -145,6 +145,8 @@ class SearchProvider:
             pass          # header ausente ou malformado nunca pode derrubar a requisição
 
     def fetch_url(self, url: str, headers: Optional[Dict[str, str]] = None, cancel_event = None, rate_limit_delay: float = 0.0, no_cache: bool = False) -> str:
+        if cancel_event and cancel_event.is_set():
+            raise InterruptedError("Search cancelled by user")
         # Check cache (no_cache=True para paginação por cursor de scroll que REPETE a URL,
         # p.ex. Crossref — cachear devolveria a mesma página e travaria a paginação).
         if not no_cache:
@@ -162,7 +164,11 @@ class SearchProvider:
         if rate_limit_delay > 0:
             elapsed = time.time() - self.last_request_time
             if elapsed < rate_limit_delay:
-                time.sleep(rate_limit_delay - elapsed)
+                if cancel_event:
+                    if cancel_event.wait(rate_limit_delay - elapsed):
+                        raise InterruptedError("Search cancelled by user")
+                else:
+                    time.sleep(rate_limit_delay - elapsed)
 
         retries = 3
         backoff = 1.0
@@ -206,15 +212,25 @@ class SearchProvider:
                     except (TypeError, ValueError, AttributeError):
                         pass
                     logger.warning(f"HTTP {e.code} received. Retrying in {espera}s...")
-                    time.sleep(espera)
+                    if cancel_event:
+                        if cancel_event.wait(espera):
+                            raise InterruptedError("Search cancelled by user")
+                    else:
+                        time.sleep(espera)
                     backoff *= 2
                     retries -= 1
                     ultimo_http = e.code
                 else:
                     raise e
+            except InterruptedError:
+                raise
             except Exception as e:
                 logger.warning(f"Error requesting {url}: {e}. Retrying in {backoff}s...")
-                time.sleep(backoff)
+                if cancel_event:
+                    if cancel_event.wait(backoff):
+                        raise InterruptedError("Search cancelled by user")
+                else:
+                    time.sleep(backoff)
                 backoff *= 2
                 retries -= 1
         # 429 esgotado não é "erro de rede genérico": é o teto de uso da API. Levantar um
@@ -273,3 +289,13 @@ def diagnosticar_busca(erro: BaseException) -> str:
     if isinstance(erro, ConnectionError):
         return "busca.erro_sem_conexao"
     return "busca.erro_desconhecido"
+
+
+class UnsupportedFilterError(ValueError):
+    """A provider cannot honor this selection; never retry without it."""
+    i18n_key = "search.unsupported_filter"
+
+    def __init__(self, source: str, filter_name: str):
+        from core.i18n import t
+        self.i18n_args = {"source": source, "filter": filter_name}
+        super().__init__(t(self.i18n_key, **self.i18n_args))

@@ -198,3 +198,20 @@ def configuracao_isolada(tmp_path, monkeypatch):
     monkeypatch.delenv("AI_API_KEY", raising=False)
     monkeypatch.delenv("GROQ_API_KEY", raising=False)
     return cofre
+
+
+@pytest.fixture(autouse=True)
+def diretorios_de_dados_isolados(tmp_path, monkeypatch):
+    """Desktop tests must never publish maps or projects into the user's Blicsa folder."""
+    import core.project as project
+    import core.local_server as server
+    monkeypatch.setattr(project, 'PROJECTS_DIR', tmp_path / 'projects')
+    monkeypatch.setattr(server, 'DEFAULT_SERVE_DIR', tmp_path / 'serve')
+    original_expanduser = os.path.expanduser
+
+    def expanduser(path):
+        if isinstance(path, str) and (path == '~/Blicsa' or path.startswith('~/Blicsa/')):
+            return str(tmp_path / 'Blicsa') + path[len('~/Blicsa'):]
+        return original_expanduser(path)
+
+    monkeypatch.setattr(os.path, 'expanduser', expanduser)

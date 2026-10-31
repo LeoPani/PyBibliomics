@@ -1,0 +1,167 @@
+..................................................................s..... [  4%]
+........................................................................ [  8%]
+........................................................................ [ 13%]
+........................................................................ [ 17%]
+........................................................................ [ 22%]
+........................................................................ [ 26%]
+........................................................................ [ 31%]
+..................................
+[perf] 50.000 registros · pico 15.6 MB · 50000 acumulados · progresso 100%
+...................................... [ 35%]
+........................................................................ [ 40%]
+...........................................
+[perf] 500 nós · 12 quadros · montagem 0.00s · render 0.09s (7ms/quadro)
+............................. [ 44%]
+........................................................................ [ 49%]
+........................................................................ [ 53%]
+........................................................................ [ 58%]
+........................................................................ [ 62%]
+........................................................................ [ 67%]
+........................................................................ [ 71%]
+..........................................................x............. [ 76%]
+....................................................
+[stress] 20 trocas de página · widgets 784→787 · threads 2→1 · memória +8.9 MB
+.[stress] 20 alternâncias de faceta · widgets 833→833 · threads 1→1 · 20 chamadas ao provider
+................... [ 80%]
+.......................................................
+[paleta] pior par (ΔE) ('#7A9E7E', '#5CB0B8') = ΔE 25.6 · pior par (WCAG) ('#DF3117', '#B65CA2') = 1.1:1 · 28 pares
+................. [ 85%]
+........................................................................ [ 89%]
+.............................................
+[perf] 5.000 docs · 0.89s · 19 termos (de 19 únicos) · backend=ngram
+........................... [ 94%]
+........................................................................ [ 98%]
+.................                                                        [100%]
+=============================== warnings summary ===============================
+tests/test_auditoria_2026_09.py::test_m2_tipo_inviavel_avisa_antes_e_nao_calcula
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/_pytest/threadexception.py:58: PytestUnhandledThreadExceptionWarning: Exception in thread term_review_worker
+  
+  Traceback (most recent call last):
+    File "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/threading.py", line 1082, in _bootstrap_inner
+      self._context.run(self.run)
+      ~~~~~~~~~~~~~~~~~^^^^^^^^^^
+    File "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/threading.py", line 1024, in run
+      self._target(*self._args, **self._kwargs)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    File "/Users/leopani/Documents/Codex/2026-10-29/files-pasted-by-the-user-fa/work/PyBibliomics/main.py", line 4678, in worker
+      self.after(0, self._set_idle, "")
+      ~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+    File "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tkinter/__init__.py", line 896, in after
+      name = self._register(callit)
+    File "/opt/homebrew/Cellar/python@3.14/3.14.7/Frameworks/Python.framework/Versions/3.14/lib/python3.14/tkinter/__init__.py", line 1733, in _register
+      self.tk.createcommand(name, f)
+      ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  RuntimeError: main thread is not in main loop
+  
+  Enable tracemalloc to get traceback where the object was allocated.
+  See https://docs.pytest.org/en/stable/how-to/capture-warnings.html#resource-warnings for more info.
+    warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+
+tests/test_map_animation.py::test_gif_export_has_multiple_distinct_frames
+tests/test_map_animation.py::test_gif_export_has_multiple_distinct_frames
+tests/test_map_animation.py::test_gif_export_has_multiple_distinct_frames
+  /Users/leopani/Documents/Codex/2026-10-29/files-pasted-by-the-user-fa/work/PyBibliomics/tests/test_map_animation.py:191: DeprecationWarning: Image.Image.getdata is deprecated and will be removed in Pillow 14 (2027-10-15). Use get_flattened_data instead.
+    assinaturas.add(tuple(im.convert("RGB").resize((32, 24)).getdata()))
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute size is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute occurrence is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute doc_freq is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute relevance is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute year_mean is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute first_year is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute group is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute citations_mean is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:75: UserWarning: Node attribute citations_sum is not processed. Non-string attribute.
+    warnings.warn(
+
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[quebra\nlinha]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[tab\tinterno]
+tests/test_mapas_adversariais.py::test_termo_com_quebra_nao_corrompe_export_de_linha[retorno\r\ncarro]
+tests/test_mapas_adversariais.py::test_aspas_no_termo_sobrevivem_ao_pajek
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[caracteres_dificeis]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[dez_desconexos]
+tests/test_mapas_adversariais.py::test_export_bate_com_o_mapa_em_tela[cinco_mil]
+  /Users/leopani/PyBibliomics/venv/lib/python3.14/site-packages/networkx/readwrite/pajek.py:93: UserWarning: Edge attribute weight_raw is not processed. Non-string attribute.
+    warnings.warn(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1599 passed, 1 skipped, 27 deselected, 1 xfailed, 74 warnings in 463.21s (0:07:43)

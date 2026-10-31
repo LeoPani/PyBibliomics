@@ -10,11 +10,15 @@
        A ÚNICA rampa contínua é a barra de cor do overlay (#legend-bar), onde o
        gradiente é informação — a escala numérica — e não enfeite. */
     body { margin: 0; padding: 0; background-color: #F6F4EE; font-family: 'Inter', 'Archivo', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow: hidden; }
-    #container { width: 100vw; height: 100vh; }
+    #container {
+        position: absolute; left: 300px; top: 80px;
+        width: calc(100vw - 320px); height: calc(100vh - 200px);
+    }
     #ui {
         position: absolute; top: 20px; left: 20px; z-index: 10;
         background: #ffffff; padding: 16px; border: 2px solid #141414;
         border-radius: 0; width: 260px; box-sizing: border-box;
+        max-height: calc(100vh - 140px); overflow-y: auto;
     }
     #ui h2 { margin: 0 0 12px 0; font-size: 18px; color: #141414; font-weight: 600; }
     input[type=text] {
@@ -29,6 +33,9 @@
     button:hover { background: #b82611; }
     button.secondary { background: #1E4DA0; }
     button.secondary:hover { background: #153773; }
+    button:disabled { opacity: 0.65; cursor: wait; }
+    #gallery-name { margin-bottom: 6px; }
+    #gallery-status { font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; margin: 0 0 10px; }
     .clusters { margin-top: 10px; max-height: 200px; overflow-y: auto; font-size: 13px; }
     .cluster-item { display: flex; align-items: center; margin-bottom: 4px; cursor: pointer; }
     .cluster-color { width: 12px; height: 12px; border: 1px solid #141414; margin-right: 8px; }
@@ -36,7 +43,7 @@
     /* Abas dos três modos, no próprio canvas: retangulares, canto zero,
        estado ativo em cor chapada (preto do design system). */
     #tabs {
-        position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+        position: absolute; top: 20px; left: calc(50% + 140px); transform: translateX(-50%);
         z-index: 10; display: flex; border: 2px solid #141414; background: #FFFFFF;
     }
     #tabs button {
@@ -49,7 +56,7 @@
 
     /* Barra de gradiente do overlay, na base do canvas (estilo VOSviewer). */
     #legend {
-        position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+        position: absolute; bottom: 20px; left: calc(50% + 140px); transform: translateX(-50%);
         z-index: 10; background: #FFFFFF; border: 2px solid #141414; border-radius: 0;
         padding: 10px 14px; width: 320px; box-sizing: border-box; display: none;
     }
@@ -60,6 +67,11 @@
         border: 2px solid #141414; border-radius: 0; padding: 4px; background: #FFFFFF;
     }
     #edge-info { font-size: 11px; color: #555; margin-top: 8px; }
+    #analysis-info { border-top: 2px solid #141414; margin-top: 16px; padding-top: 10px; }
+    #analysis-info summary { cursor: pointer; font-size: 13px; font-weight: 600; }
+    #analysis-description p, #link-description p, #link-hint { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+    #link-title { font-size: 13px; margin: 14px 0 6px; }
+    #link-select { width: 100%; padding: 5px; border: 2px solid #141414; border-radius: 0; background: #FFFFFF; font-family: inherit; }
 
     /* Linha do tempo, abaixo do canvas. Canto zero, sem sombra. */
     #timeline {
@@ -87,6 +99,15 @@
     body.presentation #ui,
     body.presentation #edge-info { display: none !important; }
     body.presentation #tabs { opacity: 0.35; }
+    body.presentation #container { left: 0; top: 0; width: 100vw; height: 100vh; }
+    @media (max-width: 760px) {
+        #ui { width: 200px; left: 10px; padding: 10px; }
+        #container { left: 220px; width: calc(100vw - 230px); }
+        #tabs, #legend { left: calc(50% + 100px); }
+        #tabs button { padding: 8px; }
+        #timeline { left: 10px; }
+        #tl-scrub { width: 100px; }
+    }
   </style>
 </head>
 <body>
@@ -101,6 +122,11 @@
     <input type="text" id="search" placeholder="Search term...">
     <button id="reset-btn">Reset View</button>
     <button id="export-btn" class="secondary">Export PNG</button>
+    <div id="gallery-controls" hidden>
+      <input type="text" id="gallery-name" maxlength="200" aria-label="Map name">
+      <button id="gallery-save-btn">Save to gallery</button>
+      <p id="gallery-status" role="status" aria-live="polite"></p>
+    </div>
 
     <div class="ctl">
       <label id="size-by-label" for="size-by">Node size</label>
@@ -127,6 +153,14 @@
     <div id="clusters-title" style="margin-top: 16px; font-weight: 600; font-size: 14px;">Clusters</div>
     <div id="clusters" class="clusters"></div>
     <div id="edge-info"></div>
+    <details id="analysis-info">
+      <summary id="analysis-title">How this map was calculated</summary>
+      <div id="analysis-description"></div>
+      <h3 id="link-title">Check a link</h3>
+      <p id="link-hint"></p>
+      <select id="link-select" aria-labelledby="link-title" hidden></select>
+      <div id="link-description" aria-live="polite"></div>
+    </details>
   </div>
 
   <div id="container"></div>

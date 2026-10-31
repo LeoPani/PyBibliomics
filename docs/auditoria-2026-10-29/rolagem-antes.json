@@ -1,0 +1,35 @@
+{
+  "measurement": "Tk event intervals and action costs; not presented FPS",
+  "rows": [
+    {
+      "repeat": 1,
+      "records": 5000,
+      "cards": 25,
+      "load_s": 1.4726982498541474,
+      "scroll_actions": 120,
+      "action_p95_ms": 48.644583905115724,
+      "event_interval_p95_ms": 64.94666705839336,
+      "peak_mb": 3.0292625427246094
+    },
+    {
+      "repeat": 2,
+      "records": 5000,
+      "cards": 25,
+      "load_s": 1.45642333291471,
+      "scroll_actions": 120,
+      "action_p95_ms": 49.19383302330971,
+      "event_interval_p95_ms": 66.3336249999702,
+      "peak_mb": 2.7242326736450195
+    },
+    {
+      "repeat": 3,
+      "records": 5000,
+      "cards": 25,
+      "load_s": 1.4693611250258982,
+      "scroll_actions": 120,
+      "action_p95_ms": 48.31629199907184,
+      "event_interval_p95_ms": 64.91558300331235,
+      "peak_mb": 2.707596778869629
+    }
+  ]
+}

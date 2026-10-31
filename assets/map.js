@@ -8,6 +8,8 @@ const { Graph, Sigma } = window.BlicsaVendor;
 // (fluxo galeria, autossuficiente). Fallback: inglês embutido abaixo.
 const I18N_FALLBACK = {
   map_empty: "No data to display",
+  map_error: "Could not load this map. Try again, or generate the map again in Blicsa.",
+  map_retry: "Try again",
   map_title: "Mapping",
   map_search_placeholder: "Search term...",
   map_reset: "Reset View",
@@ -27,6 +29,40 @@ const I18N_FALLBACK = {
   map_size_occurrences: "Occurrences",
   map_size_strength: "Link strength",
   map_edges_capped: "{rendered} of {total} edges",
+  map_gallery_save: "Save to gallery",
+  map_gallery_name: "Map name",
+  map_gallery_saving: "Saving…",
+  map_gallery_saved: "Saved to gallery: {title}.",
+  map_gallery_success: "Map saved. Open the Gallery tab in Blicsa to find it.",
+  map_gallery_error: "Could not save this map. Try again.",
+  map_gallery_expired: "This map is no longer available in Blicsa. Generate it again to save it.",
+  map_gallery_offline: "Could not reach Blicsa. Open the app and the map again to save it.",
+  map_gallery_no_map: "Generate or open a map first.",
+  map_method_title: "How this map was calculated",
+  map_method_unknown: "The method was not recorded in this saved map. Generate it again to see its explanation.",
+  map_method_source: "Documents used to build the network: {count}.",
+  map_number_locale: "en",
+  map_timeline_scope: "The timeline shows when items first appear. Weights refer to the complete set of documents used in this analysis.",
+  map_method_terms: "Links connect terms that occur in the same document.",
+  map_method_authors: "Links connect authors of the same document.",
+  map_method_cocitation: "Each link counts documents that cite both references.",
+  map_method_coupling: "Each link counts the distinct references shared by the two documents.",
+  map_method_citation: "An arrow goes from the citing document to the cited document identified within this corpus.",
+  map_method_ipc: "Each link counts patents that share both IPC subclasses.",
+  map_method_full: "Each shared document contributes 1 to the raw link weight.",
+  map_method_fractional: "Each document contributes 1/(N−1), where N is its number of distinct items before map selection.",
+  map_method_normalized: "The displayed weight uses association strength, scaled by the total number of occurrences. The raw weight remains available below.",
+  map_link_title: "Check a link",
+  map_link_hint: "Select a node to check its visible links.",
+  map_link_weight: "Displayed weight: {value}.",
+  map_link_raw_weight: "Weight before normalization: {value}.",
+  map_link_formula: "Calculation: {raw} × {total} ÷ ({left} × {right}) = {weight}.",
+  map_match_doi: "The cited document was identified by DOI.",
+  map_match_openalex: "The cited document was identified by OpenAlex ID.",
+  map_match_doi_openalex: "DOI and OpenAlex ID identified the same document.",
+  map_match_author_year: "Approximate identification by first author and year. Check the work before interpreting this citation.",
+  map_match_unknown: "The identification method was not recorded in this saved link.",
+  map_citation_trail: "Before map selection: {references} references examined; {matched} unique links identified; {unmatched} unidentified; {ambiguous} ambiguous; {duplicate_targets} repeated targets; {self_citations} references to the same document.",
 };
 let I18N = { ...I18N_FALLBACK };
 
@@ -66,6 +102,15 @@ function applyStaticI18n() {
   setText("tab-network", "map_mode_network");
   setText("tab-overlay", "map_mode_overlay");
   setText("tab-density", "map_mode_density");
+  setText("analysis-title", "map_method_title");
+  setText("link-title", "map_link_title");
+  setText("link-hint", "map_link_hint");
+  setText("gallery-save-btn", "map_gallery_save");
+  const galleryName = document.getElementById("gallery-name");
+  if (galleryName) {
+    galleryName.placeholder = tr("map_gallery_name");
+    galleryName.setAttribute("aria-label", tr("map_gallery_name"));
+  }
   setText("size-by-label", "map_size_by");
   setText("density-radius-label", "map_density_radius");
   const search = document.getElementById("search");
@@ -103,6 +148,25 @@ function showEmpty(container) {
   if (tabs) tabs.style.display = "none";
   const legend = document.getElementById("legend");
   if (legend) legend.style.display = "none";
+}
+
+function showLoadError(container) {
+  showEmpty(container);
+  const message = document.getElementById("empty-msg");
+  message.id = "map-error";
+  message.textContent = "";
+  message.style.flexDirection = "column";
+  message.style.gap = "16px";
+  message.style.fontSize = "18px";
+  const explanation = document.createElement("p");
+  explanation.style.cssText = "max-width:600px;text-align:center;line-height:1.6;";
+  explanation.textContent = tr("map_error");
+  const retry = document.createElement("button");
+  retry.id = "map-retry";
+  retry.style.width = "auto";
+  retry.textContent = tr("map_retry");
+  retry.addEventListener("click", () => window.location.reload());
+  message.append(explanation, retry);
 }
 
 let sigmaInstance = null;
@@ -231,6 +295,7 @@ function computeDensityGrid(cols, rows, radius) {
   graph.forEachNode((node, a) => {
     if (state.hiddenClusters.has(a.cluster)) return;
     if (state.isolatedCluster !== null && a.cluster !== state.isolatedCluster) return;
+    if (!nodeVisibleAtCurrentYear(a)) return;
     const p = sigmaInstance.graphToViewport({ x: a.x, y: a.y });
     pts.push({ x: p.x, y: p.y, w: a.occurrences || 1 });
   });
@@ -338,6 +403,7 @@ function visibleLabelSet() {
   graph.forEachNode((node, a) => {
     if (state.hiddenClusters.has(a.cluster)) return;
     if (state.isolatedCluster !== null && a.cluster !== state.isolatedCluster) return;
+    if (!nodeVisibleAtCurrentYear(a)) return;
     candidatos.push({ node, size: a.size || 1, label: a.label || node,
                       pos: sigmaInstance.graphToViewport({ x: a.x, y: a.y }) });
   });
@@ -368,9 +434,9 @@ function visibleLabelSet() {
 // ── Abas dos três modos ───────────────────────────────────────────────────
 // Cross-fade entre os modos: ~400ms, nunca um corte seco. Com "Reduzir movimento" ligado a
 // troca é instantânea — e o ESTADO FINAL é exatamente o mesmo, só sem o caminho animado.
-function crossFade(aoMeio) {
+function crossFade(aoMeio, immediate = false) {
   const container = sigmaInstance && sigmaInstance.getContainer();
-  if (state.reduceMotion || !container) {
+  if (immediate || state.reduceMotion || !container) {
     aoMeio();
     return;
   }
@@ -384,7 +450,7 @@ function crossFade(aoMeio) {
   }, DUR / 2);
 }
 
-function setMode(mode) {
+function setMode(mode, immediate = false) {
   if (!["network", "overlay", "density"].includes(mode)) return;
   // Trocar de modo NÃO toca na câmera nem nas posições: é troca de camada visual.
   state.mode = mode;
@@ -406,7 +472,7 @@ function setMode(mode) {
     renderLegend();
     refreshGraph();
     drawDensity();
-  });
+  }, immediate);
 }
 
 // ── Linha do tempo ────────────────────────────────────────────────────────
@@ -496,6 +562,84 @@ function stopPlay() {
   if (btn) btn.textContent = "▶";
 }
 
+function captureGalleryView() {
+  return {
+    mode: state.mode, metric: state.metric, sizeBy: state.sizeBy,
+    densityRadius: state.densityRadius, year: currentYear(),
+    hiddenClusters: [...state.hiddenClusters], isolatedCluster: state.isolatedCluster,
+    selectedNode: state.selectedNode, searchQuery: state.searchQuery,
+    camera: {...sigmaInstance.getCamera().getState()},
+  };
+}
+
+function restoreGalleryView(saved) {
+  if (!saved || typeof saved !== "object") return false;
+  if (["avg_year", "avg_citations", "occurrences"].includes(saved.metric)) state.metric = saved.metric;
+  if (["occurrences", "strength"].includes(saved.sizeBy)) state.sizeBy = saved.sizeBy;
+  if (Number.isFinite(saved.densityRadius) && saved.densityRadius >= .01 && saved.densityRadius <= .2) state.densityRadius = saved.densityRadius;
+  const clusters = new Set(graph.mapNodes((n, a) => a.cluster));
+  state.hiddenClusters = new Set((Array.isArray(saved.hiddenClusters) ? saved.hiddenClusters : []).filter(c => clusters.has(c)));
+  state.isolatedCluster = clusters.has(saved.isolatedCluster) ? saved.isolatedCluster : null;
+  state.selectedNode = typeof saved.selectedNode === "string" && graph.hasNode(saved.selectedNode) ? saved.selectedNode : null;
+  state.searchQuery = typeof saved.searchQuery === "string" ? saved.searchQuery : "";
+  const index = timeline.years.indexOf(saved.year);
+  if (index >= 0) timeline.index = index;
+  const camera = saved.camera;
+  if (camera && ["x", "y", "ratio", "angle"].every(k => Number.isFinite(camera[k])) && camera.ratio >= .05 && camera.ratio <= 20) {
+    sigmaInstance.getCamera().setState(camera);
+  }
+  document.getElementById("size-by").value = state.sizeBy;
+  document.getElementById("overlay-metric").value = state.metric;
+  document.getElementById("density-radius").value = Math.round(state.densityRadius * 100);
+  document.getElementById("search").value = state.searchQuery;
+  buildClustersUi();
+  applyTimeline();
+  setMode(["network", "overlay", "density"].includes(saved.mode) ? saved.mode : "network", true);
+  return true;
+}
+
+let pendingGallerySave = null;
+function configureGallerySave() {
+  const controls = document.getElementById("gallery-controls");
+  const button = document.getElementById("gallery-save-btn");
+  const name = document.getElementById("gallery-name");
+  const status = document.getElementById("gallery-status");
+  const capability = (payload.meta || {}).gallery;
+  if (!controls || !button || !name || !status || !capability) return;
+  controls.hidden = false;
+  name.value = capability.title || "";
+  button.addEventListener("click", async () => {
+    if (button.disabled) return;
+    stopPlay();
+    const content = {map_id: capability.map_id, title: name.value, view: captureGalleryView()};
+    const signature = JSON.stringify(content);
+    if (!pendingGallerySave || pendingGallerySave.signature !== signature) {
+      const id = window.crypto && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
+      pendingGallerySave = {signature, body: {...content, request_id: id}};
+    }
+    button.disabled = true;
+    button.textContent = tr("map_gallery_saving");
+    status.textContent = "";
+    try {
+      const response = await fetch("/api/gallery", {
+        method: "POST", headers: {"Content-Type": "application/json", "Authorization": "Bearer " + capability.token},
+        body: JSON.stringify(pendingGallerySave.body),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        status.textContent = tr(result.error === "expired" ? "map_gallery_expired" : "map_gallery_error");
+      } else {
+        status.textContent = tr("map_gallery_saved", {title: result.title});
+      }
+    } catch (_) {
+      status.textContent = tr("map_gallery_offline");
+    } finally {
+      button.disabled = false;
+      button.textContent = tr("map_gallery_save");
+    }
+  });
+}
+
 function nodeVisibleAtCurrentYear(attrs) {
   const ano = currentYear();
   if (ano === null) return true;
@@ -524,45 +668,89 @@ async function init() {
       data = await response.json();
     }
   } catch (err) {
+    showLoadError(container);
+    return;
+  }
+
+  if (!data || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) {
+    showLoadError(container);
+    return;
+  }
+  if (data.nodes.length === 0) {
     showEmpty(container);
     return;
   }
 
-  if (!data.nodes || data.nodes.length === 0) {
-    showEmpty(container);
+  try {
+    payload = data;
+    graph = new Graph(data.options);
+    graph.import(data);
+
+    // Canvas da densidade ATRÁS do canvas do Sigma (mesma caixa, sem interferir no ponteiro).
+    densityCanvas = document.createElement("canvas");
+    densityCanvas.id = "density-canvas";
+    densityCanvas.style.cssText = "position:absolute;top:0;left:0;pointer-events:none;z-index:0;";
+    container.style.position = "relative";
+    container.appendChild(densityCanvas);
+
+    sigmaInstance = new Sigma(graph, container, {
+      stagePadding: 100,
+      minCameraRatio: 0.05,
+      maxCameraRatio: 20,
+      renderEdgeLabels: false,
+      defaultNodeType: "circle",
+      defaultEdgeType: graph.type === "directed" ? "arrow" : "line",
+      labelFont: "Archivo, Inter, system-ui, sans-serif",
+      labelSize: 12,
+      labelWeight: "600",
+      defaultDrawNodeHover: (context, data, settings) => {
+        context.save();
+        context.shadowBlur = 0;
+        context.fillStyle = "#F6F4EE";
+        context.beginPath();
+        context.arc(data.x, data.y, data.size + 2, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = data.color;
+        context.beginPath();
+        context.arc(data.x, data.y, data.size, 0, Math.PI * 2);
+        context.fill();
+        if (data.label) {
+          const size = settings.labelSize;
+          context.font = `${settings.labelWeight} ${size}px ${settings.labelFont}`;
+          const x = data.x + data.size + 4;
+          context.fillStyle = "#F6F4EE";
+          context.fillRect(x - 2, data.y - size / 2 - 2, context.measureText(data.label).width + 4, size + 4);
+          context.fillStyle = "#141414";
+          context.textBaseline = "middle";
+          context.fillText(data.label, x, data.y);
+        }
+        context.restore();
+      },
+      labelColor: { color: "#141414" },
+      // Halo sólido (contorno chapado), nunca sombra difusa — regra do design system.
+      labelRenderedSizeThreshold: 0,
+    });
+
+  } catch (err) {
+    if (sigmaInstance) {
+      try { sigmaInstance.kill(); } catch (_) { /* partial renderer */ }
+    }
+    showLoadError(container);
     return;
   }
 
-  payload = data;
-  graph = new Graph();
-  graph.import(data);
-
-  // Canvas da densidade ATRÁS do canvas do Sigma (mesma caixa, sem interferir no ponteiro).
-  densityCanvas = document.createElement("canvas");
-  densityCanvas.id = "density-canvas";
-  densityCanvas.style.cssText = "position:absolute;top:0;left:0;pointer-events:none;z-index:1;";
-  container.style.position = "relative";
-  container.appendChild(densityCanvas);
-
-  sigmaInstance = new Sigma(graph, container, {
-    minCameraRatio: 0.05,
-    maxCameraRatio: 20,
-    renderEdgeLabels: false,
-    defaultNodeType: "circle",
-    defaultEdgeType: "line",
-    labelFont: "Archivo, Inter, system-ui, sans-serif",
-    labelSize: 12,
-    labelWeight: "600",
-    labelColor: { color: "#141414" },
-    // Halo sólido (contorno chapado), nunca sombra difusa — regra do design system.
-    labelRenderedSizeThreshold: 0,
+  // Heat belongs behind the graph. An explicit z-index on only the density
+  // canvas placed it over Sigma's transparent layers and washed out the labels.
+  container.querySelectorAll("canvas").forEach((canvas) => {
+    if (canvas !== densityCanvas) canvas.style.zIndex = "2";
   });
 
   buildClustersUi();
   wireInteractions();
   buildTimeline();
-  setMode("network");
-  staggerEntrance();
+  const restored = restoreGalleryView(window.BLICSA_VIEW);
+  if (!restored) { setMode("network"); staggerEntrance(); }
+  configureGallerySave();
 
   // Densidade é relativa ao viewport: mover a câmera recalcula.
   sigmaInstance.getCamera().on("updated", () => {
@@ -570,6 +758,7 @@ async function init() {
     refreshGraph();
   });
   window.addEventListener("resize", () => drawDensity());
+  renderAnalysisInfo();
 
   const meta = payload.meta || {};
   const edgeInfo = document.getElementById("edge-info");
@@ -594,6 +783,7 @@ function buildClustersUi() {
   Array.from(clusters.entries()).sort((a, b) => a[0] - b[0]).forEach(([cluster, info]) => {
     const div = document.createElement("div");
     div.className = "cluster-item";
+    div.style.opacity = state.hiddenClusters.has(cluster) ? "0.5" : "1";
     const swatch = document.createElement("div");
     swatch.className = "cluster-color";
     swatch.style.backgroundColor = info.color;
@@ -616,7 +806,107 @@ function buildClustersUi() {
   });
 }
 
+function addExplanation(parent, text) {
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  parent.appendChild(paragraph);
+}
+
+function numberText(value) {
+  return typeof value === "number" && Number.isFinite(value) ?
+    new Intl.NumberFormat(tr("map_number_locale"), {maximumFractionDigits: 6}).format(value) : value;
+}
+
+function renderAnalysisInfo() {
+  const parent = document.getElementById("analysis-description");
+  if (!parent) return;
+  parent.replaceChildren();
+  const method = (payload.meta || {}).analysis || {};
+  const kinds = ["terms", "authors", "cocitation", "coupling", "citation", "ipc"];
+  if (!kinds.includes(method.kind)) {
+    addExplanation(parent, tr("map_method_unknown"));
+    return;
+  }
+  addExplanation(parent, tr("map_method_" + method.kind));
+  addExplanation(parent, tr("map_method_source", { count: numberText(method.source_documents) }));
+  addExplanation(parent, tr("map_timeline_scope"));
+  if (method.kind === "terms" || method.kind === "authors") {
+    addExplanation(parent, tr(method.counting === "fractional" ? "map_method_fractional" : "map_method_full"));
+  }
+  if (method.normalization === "association_strength_scaled") {
+    addExplanation(parent, tr("map_method_normalized"));
+  }
+  const matching = (payload.meta || {}).citation_matching;
+  if (method.kind === "citation" && matching) {
+    addExplanation(parent, tr("map_citation_trail", matching));
+  }
+}
+
+let lastLinkInspectorState = null;
+function renderLinkInspector() {
+  const select = document.getElementById("link-select");
+  const hint = document.getElementById("link-hint");
+  const detail = document.getElementById("link-description");
+  if (!select || !hint || !detail) return;
+  const signature = JSON.stringify([state.selectedNode, timeline.index,
+    [...state.hiddenClusters], state.isolatedCluster]);
+  if (signature === lastLinkInspectorState) return;
+  lastLinkInspectorState = signature;
+  const previous = select.value;
+  select.replaceChildren();
+  detail.replaceChildren();
+  const node = state.selectedNode;
+  const visible = n => {
+    const a = graph.getNodeAttributes(n);
+    return nodeVisibleAtCurrentYear(a) && !state.hiddenClusters.has(a.cluster) &&
+      (state.isolatedCluster === null || a.cluster === state.isolatedCluster);
+  };
+  const edges = node && graph.hasNode(node) && visible(node) ?
+    graph.edges(node).filter(e => graph.extremities(e).every(visible)).sort() : [];
+  hint.hidden = edges.length > 0;
+  select.hidden = !edges.length;
+  for (const edge of edges) {
+    const [source, target] = graph.extremities(edge);
+    const label = n => graph.getNodeAttribute(n, "label") || n;
+    const option = document.createElement("option");
+    option.value = edge;
+    option.textContent = `${label(source)} ${graph.type === "directed" ? "→" : "—"} ${label(target)}`;
+    select.appendChild(option);
+  }
+  if (edges.includes(previous)) select.value = previous;
+  renderLinkDescription();
+}
+
+function renderLinkDescription() {
+  const select = document.getElementById("link-select");
+  const parent = document.getElementById("link-description");
+  if (!select || !parent) return;
+  parent.replaceChildren();
+  if (!select.value || !graph.hasEdge(select.value)) return;
+  const edge = graph.getEdgeAttributes(select.value);
+  const [source, target] = graph.extremities(select.value);
+  const title = n => graph.getNodeAttribute(n, "paper_title") || graph.getNodeAttribute(n, "label") || n;
+  addExplanation(parent, `${title(source)} ${graph.type === "directed" ? "→" : "—"} ${title(target)}`);
+  addExplanation(parent, tr("map_link_weight", { value: numberText(edge.weight) }));
+  const method = (payload.meta || {}).analysis || {};
+  if (method.normalization === "association_strength_scaled") {
+    addExplanation(parent, tr("map_link_raw_weight", { value: numberText(edge.weight_raw) }));
+    addExplanation(parent, tr("map_link_formula", {
+      raw: numberText(edge.weight_raw), total: numberText(method.normalization_total),
+      left: numberText(graph.getNodeAttribute(source, "occurrences")),
+      right: numberText(graph.getNodeAttribute(target, "occurrences")), weight: numberText(edge.weight),
+    }));
+  }
+  if (method.kind === "citation") {
+    const known = ["doi", "openalex", "doi_openalex", "author_year"];
+    addExplanation(parent, tr(known.includes(edge.match_method) ?
+      "map_match_" + edge.match_method : "map_match_unknown"));
+  }
+}
+
 function wireInteractions() {
+  const linkSelect = document.getElementById("link-select");
+  if (linkSelect) linkSelect.addEventListener("change", renderLinkDescription);
   ["network", "overlay", "density"].forEach((m) => {
     const btn = document.getElementById("tab-" + m);
     if (btn) btn.addEventListener("click", () => setMode(m));
@@ -688,9 +978,12 @@ function wireInteractions() {
         const node = graph.findNode((n, a) => String(a.label).toLowerCase().includes(state.searchQuery));
         if (node) {
           state.selectedNode = node;
+          // Camera coordinates are normalized by Sigma; raw FA2 positions can be
+          // hundreds of units away and sent the selected term off the screen.
+          const display = sigmaInstance.getNodeDisplayData(node);
           const alvo = {
-            x: graph.getNodeAttribute(node, "x"),
-            y: graph.getNodeAttribute(node, "y"),
+            x: display.x,
+            y: display.y,
             ratio: 0.5,
           };
           if (state.reduceMotion) sigmaInstance.getCamera().setState(alvo);
@@ -842,7 +1135,8 @@ function refreshGraph() {
     // No overlay a informação é a COR do nó; a malha de arestas só atrapalha a leitura da
     // escala. Fica bem apagada em vez de sumir, para o desenho do campo não se perder.
     if (state.mode === "overlay" && !highlightNode) {
-      res.color = "rgba(20,20,20,0.02)";
+      // Ink at 5% on paper, precomposed to avoid low-alpha WebGL artifacts.
+      res.color = "#EBE9E3";
     }
 
     const cs = graph.getNodeAttribute(source, "cluster");
@@ -873,6 +1167,7 @@ function refreshGraph() {
   // exibição já indexados, então a troca de modo saía sem efeito (os nós continuavam com a
   // cor de cluster no overlay). O refresh explícito força a reindexação.
   sigmaInstance.refresh();
+  renderLinkInspector();
 
   if (state.mode === "density") drawDensity();
 }

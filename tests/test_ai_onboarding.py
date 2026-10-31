@@ -292,6 +292,18 @@ def test_teste_de_conexao_usa_o_mesmo_user_agent_do_cliente():
     assert USER_AGENT.strip()
 
 
+def _executar_carregador_real_de_dotenv(probe_root=None):
+    """Run only the real startup loader, without importing the GUI or user settings."""
+    import ast
+    import os
+    tree = ast.parse((RAIZ / "main.py").read_text(encoding="utf-8"))
+    loader = next(node for node in tree.body if isinstance(node, ast.Try)
+                  and any(isinstance(child, ast.Constant) and child.value == ".env"
+                          for child in ast.walk(node)))
+    module = ast.Module(body=[loader], type_ignores=[])
+    exec(compile(module, "main.py:dotenv", "exec"), {"os": os, "_probe_root": probe_root})
+
+
 def test_dotenv_nao_sobrescreve_o_ambiente_real(tmp_path, monkeypatch):
     """`.env` preenche o que falta; não manda no que já existe.
 
@@ -306,25 +318,21 @@ def test_dotenv_nao_sobrescreve_o_ambiente_real(tmp_path, monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "do-shell")
     monkeypatch.delenv("AI_MODEL", raising=False)
 
-    # Replica o bloco de carga do topo de `main.py` (importar main aqui subiria a UI).
+    # Exercise the actual loader, independently of import order in main.py.
     import os as _os
-    for linha in (tmp_path / ".env").read_text(encoding="utf-8").splitlines():
-        if "=" in linha and not linha.strip().startswith("#"):
-            k, v = linha.strip().split("=", 1)
-            _os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+    _executar_carregador_real_de_dotenv()
 
     assert _os.environ["GROQ_API_KEY"] == "do-shell", "o .env sobrescreveu o ambiente real"
     assert _os.environ["AI_MODEL"] == "do-arquivo", "o .env deixou de preencher o que faltava"
 
 
-def test_main_carrega_dotenv_com_setdefault():
-    """Guarda na fonte: o teste acima replica o bloco, então precisa de um par que confira
-    que o bloco replicado ainda é o que o `main.py` faz."""
-    fonte = (RAIZ / "main.py").read_text(encoding="utf-8")
-    trecho = fonte.split("import json", 1)[0]
-    assert "os.environ.setdefault(k.strip()" in trecho, (
-        "o carregador de .env voltou a sobrescrever o ambiente real")
-    assert "os.environ[k.strip()] =" not in trecho
+def test_main_probe_ignora_dotenv(tmp_path, monkeypatch):
+    import os
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("BLICSA_TEST_SENTINEL", raising=False)
+    (tmp_path / ".env").write_text("BLICSA_TEST_SENTINEL=must-not-be-loaded\n")
+    _executar_carregador_real_de_dotenv(probe_root=tmp_path)
+    assert "BLICSA_TEST_SENTINEL" not in os.environ
 
 
 # ── Tutorial e i18n ───────────────────────────────────────────────────────────────

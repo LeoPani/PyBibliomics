@@ -3,7 +3,7 @@ import json
 import logging
 import re
 from typing import Iterator, Dict, Any, Optional, Callable
-from core.sources.base import SearchProvider, PaginationLimitError
+from core.sources.base import SearchProvider, PaginationLimitError, UnsupportedFilterError
 from core.document_types import normalize_document_type
 
 logger = logging.getLogger("PubMedProvider")
@@ -106,7 +106,7 @@ class PubMedProvider(SearchProvider):
         só o "ano inicial" ou marcar "acesso aberto" era ignorado em silêncio, e o total
         mostrado não era o da importação (auditoria das bases, 2026-10).
         """
-        partes = [query.strip()] if query.strip() else []
+        partes = [f"({query.strip()})"] if query.strip() else []
         f = filters or {}
         if f.get("year_start") and f.get("year_end"):
             partes.append(f"({f['year_start']}:{f['year_end']}[DP])")
@@ -115,7 +115,12 @@ class PubMedProvider(SearchProvider):
         elif f.get("year_end"):
             partes.append(f"(1800:{f['year_end']}[DP])")
         if f.get("type"):
-            partes.append(f"({f['type']}[PT])")
+            kind = {"article": "Journal Article", "review": "Review"}.get(f["type"], f["type"])
+            if kind in ("book-chapter", "dataset"):
+                raise UnsupportedFilterError("PubMed", str(kind))
+            partes.append(f"({kind}[PT])")
+        if f.get("sort") == "citations" or f.get("order") == "asc":
+            raise UnsupportedFilterError("PubMed", str(f.get("sort")) + " / " + str(f.get("order", "desc")))
         if f.get("is_oa"):
             partes.append("free full text[SB]")
         if f.get("language"):
@@ -189,6 +194,9 @@ class PubMedProvider(SearchProvider):
             "authors": r.get("AU", r.get("FAU", "")),
             "title": r.get("TI", ""),
             "year": int(m_ano.group()) if m_ano else 0,
+            "publication_date": dp,
+            "electronic_publication_date": r.get("DEP", ""),
+            "year_online": int(r["DEP"][:4]) if str(r.get("DEP", ""))[:4].isdigit() else 0,
             "source": r.get("JT", r.get("TA", "")),
             "document_type": normalize_document_type(r.get("PT", "")),
             "keywords": kw,

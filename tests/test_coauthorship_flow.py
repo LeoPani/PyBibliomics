@@ -87,7 +87,9 @@ def test_pruning_largest_component_keeps_connected_collaborators():
 
 
 def test_recluster_publishes_updated_sigma_map_without_changing_positions(tmp_path):
-    from main import BlicsaApp
+    from pathlib import Path
+    from main import BlicsaApp, MAP_TYPES
+    from core.gallery import MapGallery
 
     class Value:
         def __init__(self, value):
@@ -107,9 +109,12 @@ def test_recluster_publishes_updated_sigma_map_without_changing_positions(tmp_pa
         _serve_dir=tmp_path,
         _cluster_res_var=Value(1.2),
         _cluster_alg_var=Value("louvain"),
+        _map_type_var=Value(MAP_TYPES[1]),
+        _map_gallery=MapGallery(Path(__file__).resolve().parents[1], tmp_path / 'reports'),
         _demo_no_browser=True,
     )
     app._publish_sigma_map = lambda: BlicsaApp._publish_sigma_map(app)
+    app._register_gallery_map = lambda payload: BlicsaApp._register_gallery_map(app, payload)
 
     BlicsaApp._recluster_only(app)
 
@@ -117,3 +122,5 @@ def test_recluster_publishes_updated_sigma_map_without_changing_positions(tmp_pa
     assert {n["key"] for n in payload["nodes"]} == {"Ada", "Bruno"}
     assert (tmp_path / "assets" / "i18n.json").exists()
     assert positions == {"Ada": (0.0, 0.0), "Bruno": (1.0, 1.0)}
+    assert payload['meta']['gallery']['token']
+    app._map_gallery.close()

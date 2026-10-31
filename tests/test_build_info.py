@@ -1,0 +1,46 @@
+"""The installed executable must identify its actual sources without reading user state."""
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+from core.build_info import make_build_info, load_build_info
+
+
+def test_source_identity_is_deterministic_and_excludes_personal_data(tmp_path):
+    (tmp_path / 'main.py').write_text('__version__ = "2.1.0-beta.4"\nraise RuntimeError("Do not import me")\n')
+    (tmp_path / 'assets').mkdir()
+    (tmp_path / 'assets/map.js').write_text('runtime')
+    first = make_build_info(tmp_path)
+    (tmp_path / '.env').write_text('private-sentinel')
+    (tmp_path / '.blicsa_settings.json').write_text('private-sentinel')
+    (tmp_path / 'assets/graph.json').write_text('private-sentinel')
+    second = make_build_info(tmp_path)
+    assert first['source_sha256'] == second['source_sha256']
+    assert set(second['files']) == {'main.py', 'assets/map.js'}
+    assert 'private-sentinel' not in json.dumps(second)
+    assert second['version'] == '2.1.0-beta.4'
+    (tmp_path / 'assets/map.js').write_text('changed runtime')
+    assert make_build_info(tmp_path)['source_sha256'] != first['source_sha256']
+
+
+def test_packaged_identity_loads_from_the_resource_directory(tmp_path, monkeypatch):
+    monkeypatch.setattr(sys, '_MEIPASS', str(tmp_path), raising=False)
+    assert load_build_info() == {}
+    (tmp_path / 'assets').mkdir()
+    (tmp_path / 'assets/build-info.json').write_text('{"version":"2.1.0-beta.4"}')
+    assert load_build_info() == {'version': '2.1.0-beta.4'}
+    (tmp_path / 'assets/build-info.json').write_text('invalid')
+    assert load_build_info() == {}
+
+
+def test_version_probe_does_not_initialize_the_gui_or_read_dotenv(tmp_path):
+    root = Path(__file__).resolve().parents[1]
+    (tmp_path / '.env').write_text('UNRELATED_SENTINEL=must-not-be-loaded\n')
+    for flag in ('--version', '--build-info'):
+        result = subprocess.run([sys.executable, str(root / 'main.py'), flag], cwd=tmp_path,
+                                capture_output=True, text=True, timeout=10)
+        assert result.returncode == 0, result.stderr
+        assert '2.1.0-beta.5' in result.stdout
+        assert result.stderr == ''
+        assert not (tmp_path / 'reports').exists()

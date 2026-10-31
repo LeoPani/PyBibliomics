@@ -44,7 +44,8 @@ def test_map_filter_controls_reach_100_and_explain_which_limit_they_set(monkeypa
         _map_type_var=object(), _field_var=object(), _counting_var=object(),
         _assoc_var=object(), _min_occ_var=object(), _on_occ_change=lambda val: None,
         _binary_count_var=object(), _max_nodes_var=object(),
-        _update_thresh_label=lambda: None, _open_term_review=lambda: None,
+        _update_thresh_label=lambda: None, _refresh_candidate_counts=lambda: None,
+        _open_term_review=lambda: None,
         _btn=lambda *args, **kwargs: Widget(),
     )
 

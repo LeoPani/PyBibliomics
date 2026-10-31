@@ -270,7 +270,7 @@ def url_total_crossref(consulta: str, filtros: Optional[dict], email: str) -> st
 
 def termo_pubmed(consulta: str, filtros: Optional[dict]) -> str:
     f = filtros or {}
-    partes = [consulta.strip()] if consulta.strip() else []
+    partes = [f"({consulta.strip()})"] if consulta.strip() else []
     if f.get("year_start") and f.get("year_end"):
         partes.append(f"({f['year_start']}:{f['year_end']}[DP])")
     elif f.get("year_start"):

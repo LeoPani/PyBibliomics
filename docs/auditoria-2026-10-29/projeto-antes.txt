@@ -1,0 +1,45 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____________ test_pending_search_is_saved_to_its_original_project _____________
+
+tmp_path = PosixPath('/private/var/folders/vp/tjt27lqd1ml9zk0ph7hdbdvm0000gn/T/pytest-of-leopani/pytest-115/test_pending_search_is_saved_t0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10d5d4640>
+
+    def test_pending_search_is_saved_to_its_original_project(tmp_path, monkeypatch):
+        from types import SimpleNamespace
+        import threading
+        import main
+        import core.sources
+        monkeypatch.setattr(project, 'PROJECTS_DIR', tmp_path)
+        origin = project.create_project('Origin')
+        destination = project.create_project('Destination')
+        callbacks = []
+        event = threading.Event()
+        app = SimpleNamespace(_active_project=origin, _search_cancel_event=event,
+                              after=lambda *args: callbacks.append(args),
+                              _set_busy=lambda *a: None, _set_idle=lambda *a: None,
+                              _on_feed_import=lambda *a: None)
+        app._backlog = lambda action, detail: main.BlicsaApp._backlog(app, action, detail)
+    
+        class DelayedProvider:
+            def search(self, query, max_results, progress_cb, filters, cancel_event):
+                yield dict(title='Collected in origin', language='en')
+                app._active_project = destination
+                app._project_context = object()
+    
+        monkeypatch.setattr(core.sources, 'OpenAlexProvider', DelayedProvider)
+        main.BlicsaApp._search_worker(app, 'synthetic query', 'openalex', 10, {}, event)
+>       assert project.load_backlog(destination) == []
+E       AssertionError: assert [{'ts': '2026...s': {}, ...}}] == []
+E         
+E         Left contains one more item: {'ts': '2026-10-29T07:08:24', 'action': 'search', 'detail': {'provider': 'openalex', 'query': 'synthetic query', 'query_interpretada': 'synthetic query', 'filters': {}, ...}}
+E         Use -v to get more diff
+
+tests/test_audit_scientific.py:145: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  matplotlib:__init__.py:541 /Users/leopani/.matplotlib is not a writable directory
+WARNING  matplotlib:__init__.py:554 Matplotlib created a temporary cache directory at /var/folders/vp/tjt27lqd1ml9zk0ph7hdbdvm0000gn/T/matplotlib-netbv5ql because there was an issue with the default path (/Users/leopani/.matplotlib); it is highly recommended to set the MPLCONFIGDIR environment variable to a writable directory, in particular to speed up the import of Matplotlib and to better support multiprocessing.
+WARNING  matplotlib.font_manager:font_manager.py:1095 Matplotlib is building the font cache; this may take a moment.
+=========================== short test summary info ============================
+FAILED tests/test_audit_scientific.py::test_pending_search_is_saved_to_its_original_project
+1 failed, 16 deselected in 8.78s

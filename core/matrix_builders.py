@@ -37,7 +37,17 @@ def parse_author_list(raw: object) -> list[str]:
 
 def _apply_clustering(G: nx.Graph, algorithm: str = "louvain", resolution: float = 1.0) -> dict[str, int]:
     if G.number_of_nodes() == 0:
+        G.graph["clustering"] = {"algorithm": "none", "resolution": resolution, "seed": 42}
         return {}
+    original = G
+    if G.is_directed():
+        # Community methods use an undirected projection; preserve the scientific graph.
+        projected = nx.Graph()
+        projected.add_nodes_from(G.nodes(data=True))
+        for u, v, data in G.edges(data=True):
+            previous = projected[u][v]["weight"] if projected.has_edge(u, v) else 0
+            projected.add_edge(u, v, weight=previous + data.get("weight", 1))
+        G = projected
         
     if algorithm == "leiden":
         try:
@@ -73,13 +83,15 @@ def _apply_clustering(G: nx.Graph, algorithm: str = "louvain", resolution: float
                     node_name = g_ig.vs[node_idx]["name"]
                     partition[node_name] = cluster_idx
                     
-            nx.set_node_attributes(G, partition, "group")
+            nx.set_node_attributes(original, partition, "group")
+            original.graph["clustering"] = {"algorithm": "leiden", "resolution": resolution, "seed": 42}
             return partition
         except ImportError:
             print("[Blicsa] igraph ou leidenalg não instalados. Usando Louvain como fallback.")
             
     partition = community_louvain.best_partition(G, weight="weight", resolution=resolution, random_state=42)
-    nx.set_node_attributes(G, partition, "group")
+    nx.set_node_attributes(original, partition, "group")
+    original.graph["clustering"] = {"algorithm": "louvain", "resolution": resolution, "seed": 42}
     return partition
 
 
@@ -164,7 +176,7 @@ def _extract_term_lists(
         # termo excluído continuava no mapa (auditoria 2026-09, D3). Compara antes e depois do
         # tesauro, para excluir tanto a forma original quanto a harmonizada.
         sw = {normalizar_termo(w).lower() for w in (extra_stop_words or ()) if w.strip()}
-        for i, kw_str in enumerate(df["keywords"].dropna()):
+        for i, kw_str in enumerate(df["keywords"]):
             if i % 50 == 0:
                 _ceder()
             if isinstance(kw_str, str) and kw_str.strip():
@@ -179,6 +191,8 @@ def _extract_term_lists(
                         continue
                     kws.append(termo)
                 result.append(kws)
+            else:
+                result.append([])
     else:
         col_map = {
             "titles":           ["title"],
@@ -194,13 +208,27 @@ def _extract_term_lists(
                 grams = extract_ngrams(text, extra_stop_words=extra_stop_words)
                 grams = [apply_thesaurus(g, thesaurus) for g in grams]
                 result.append(grams)
+            else:
+                result.append([])
 
     return result
 
 
 class NetworkGenerator:
-    def __init__(self, dataframe: pd.DataFrame):
-        self.df = dataframe
+    def __init__(self, dataframe: pd.DataFrame, cancel_event=None):
+        self.cancel_event = cancel_event
+        # Work on a normalized copy: missing metadata must not destroy a valid network.
+        self.df = dataframe.copy()
+        for column in ("title", "abstract", "keywords", "authors"):
+            if column not in self.df:
+                self.df[column] = ""
+            self.df[column] = self.df[column].fillna("")
+        for column in ("year", "citations"):
+            if column not in self.df:
+                self.df[column] = float("nan")
+            self.df[column] = pd.to_numeric(self.df[column], errors="coerce")
+        self.df["year"] = self.df["year"].replace([float("inf"), -float("inf")], float("nan"))
+        self._node_rows: dict[str, set[int]] = {}
         self.G = nx.Graph()
         self._term_counts: Counter = Counter()
         self._term_doc_freq: Counter = Counter()
@@ -208,7 +236,21 @@ class NetworkGenerator:
         self.clustering_algorithm = "louvain"
         self.clustering_resolution = 1.0
 
+    def _check_cancel(self) -> None:
+        if self.cancel_event is not None and self.cancel_event.is_set():
+            raise InterruptedError("Map generation cancelled")
+
+    def _record_analysis(self, kind: str, **parameters) -> None:
+        """Keep the actual scientific method with the graph, including in projects."""
+        self.G.graph["analysis"] = {
+            "kind": kind, "source_documents": len(self.df),
+            "clustering": self.G.graph.get("clustering", {}).get("algorithm", self.clustering_algorithm),
+            "resolution": self.clustering_resolution,
+            **parameters,
+        }
+
     def apply_clustering(self) -> dict[str, int]:
+        self._check_cancel()
         partition = _apply_clustering(
             self.G, 
             algorithm=self.clustering_algorithm, 
@@ -228,6 +270,19 @@ class NetworkGenerator:
         Sem `apenas`, o custo é O(nós × documentos): 36 s para 5.000 nós. É por isso que a
         migração passa só os nós ambíguos, e não o grafo inteiro.
         """
+        if self._node_rows:
+            for node in (self.G if apenas is None else (n for n in self.G if n in apenas)):
+                rows = sorted(self._node_rows.get(node, ()))
+                matches = self.df.iloc[rows]
+                years = matches["year"].dropna()
+                years = years[years > 0]
+                citations = matches["citations"].replace(
+                    [float("inf"), -float("inf")], float("nan")).dropna()
+                self.G.nodes[node]["year_mean"] = round(float(years.mean()), 1) if len(years) else 0.0
+                self.G.nodes[node]["first_year"] = int(years.min()) if len(years) else 0
+                self.G.nodes[node]["citations_mean"] = round(float(citations.mean()), 1) if len(citations) else None
+                self.G.nodes[node]["citations_sum"] = int(citations.sum()) if len(citations) else None
+            return
         author_rows: dict[str, list[int]] = {}
         if "authors" in self.df.columns:
             for row_pos, raw in enumerate(self.df["authors"]):
@@ -299,6 +354,7 @@ class NetworkGenerator:
         field: str = "keywords",
         thesaurus: dict[str, str] | None = None,
         extra_stop_words: set[str] | None = None,
+        binary_count: bool = False,
     ) -> tuple[int, Counter, Counter, dict[str, float]]:
         """Return (total_papers, term_counts, term_doc_freq, relevance_scores).
 
@@ -314,7 +370,7 @@ class NetworkGenerator:
         for i, lst in enumerate(term_lists):
             if i % 100 == 0:
                 _ceder()
-            counts.update(lst)
+            counts.update(set(lst) if binary_count else lst)
             doc_freq.update(set(lst))
         scores = _relevance_scores(counts, doc_freq, len(term_lists))
         return len(self.df), counts, doc_freq, scores
@@ -345,8 +401,14 @@ class NetworkGenerator:
         max_nodes: int = 0,                 # 0 = unlimited
         allowed_terms: set[str] | None = None,
         extra_stop_words: set[str] | None = None,
+        binary_count: bool = False,
     ) -> nx.Graph:
-        self.G.clear()
+        self._check_cancel()
+        if self.G.is_directed():
+            self.G = nx.Graph()
+        else:
+            self.G.clear()
+        self._node_rows = {}
         th = thesaurus or {}
         term_lists = _extract_term_lists(self.df, field, th, extra_stop_words)
 
@@ -357,7 +419,7 @@ class NetworkGenerator:
         for i, lst in enumerate(term_lists):
             if i % 100 == 0:
                 _ceder()
-            counts.update(lst)
+            counts.update(set(lst) if binary_count else lst)
             doc_freq.update(set(lst))
 
         self._term_counts = counts
@@ -369,34 +431,19 @@ class NetworkGenerator:
             valid &= allowed_terms
         if max_nodes > 0 and len(valid) > max_nodes:
             valid = set(
-                sorted(valid, key=lambda t: self._term_scores.get(t, 0), reverse=True)[:max_nodes]
+                sorted(valid, key=lambda t: (-self._term_scores.get(t, 0), t))[:max_nodes]
             )
 
-        # Compute mean year per term for Overlay View
+        # Reuse the exact harmonized terms and document positions. Re-extracting raw
+        # strings both changed the scientific result and multiplied the processing cost.
         term_years: dict[str, list[int]] = {t: [] for t in valid}
-        for _, row in self.df.iterrows():
-            yr = int(row.get("year", 0) or 0)
-            if yr == 0:
-                continue
-            kw_str = str(row.get("keywords", ""))
-            if field == "keywords":
-                sep = ";" if ";" in kw_str else ","
-                row_terms = [
-                    apply_thesaurus(k.strip().lower(), th)
-                    for k in kw_str.split(sep) if k.strip()
-                ]
-            else:
-                col_map = {
-                    "titles": ["title"],
-                    "abstracts": ["abstract"],
-                    "titles_abstracts": ["title", "abstract"],
-                }
-                text = " ".join(str(row.get(c, "") or "") for c in col_map.get(field, ["title"]))
-                row_terms = [apply_thesaurus(g, th) for g in extract_ngrams(text, extra_stop_words=extra_stop_words)]
-
-            for t in row_terms:
-                if t in term_years:
-                    term_years[t].append(yr)
+        for row_pos, terms in enumerate(term_lists):
+            self._check_cancel()
+            yr = self.df.iloc[row_pos]["year"]
+            for term in set(terms) & valid:
+                self._node_rows.setdefault(term, set()).add(row_pos)
+                if pd.notna(yr) and yr > 0:
+                    term_years[term].append(int(yr))
 
         # sorted(): `valid` é um set, e a ordem de iteração de um set de strings muda entre
         # execuções (PYTHONHASHSEED). Como o Louvain depende da ordem de inserção dos nós, o
@@ -431,13 +478,17 @@ class NetworkGenerator:
 
         cooc: Counter = Counter()
         for lst in term_lists:
-            flt = list(dict.fromkeys(k for k in lst if k in valid))  # deduplicate per doc
-            n_terms = len(flt)
-            if n_terms < 2:
+            self._check_cancel()
+            distinct = set(lst)
+            flt = distinct & valid
+            if len(flt) < 2:
                 continue
             for a, b in combinations(sorted(flt), 2):
                 if counting_method == "fractional":
-                    cooc[(a, b)] += 1.0 / n_terms
+                    # Each term distributes one unit among its other terms. Use the
+                    # source document, before map selection, so hiding a third term
+                    # does not change the measured relationship between a and b.
+                    cooc[(a, b)] += 1.0 / (len(distinct) - 1)
                 else:
                     cooc[(a, b)] += 1
 
@@ -449,6 +500,11 @@ class NetworkGenerator:
 
         partition = self.apply_clustering()
         self.compute_overlay_scores()
+        self._record_analysis(
+            "terms", field=field, counting=counting_method, binary_count=bool(binary_count),
+            normalization="association_strength_scaled" if normalize_strength else "none",
+            normalization_total=max(sum(counts.values()), 1),
+            minimum=min_occurrence, max_nodes=max_nodes)
         print(
             f"[Engine] {self.G.number_of_nodes()} nós · "
             f"{self.G.number_of_edges()} arestas · "
@@ -482,9 +538,17 @@ class NetworkGenerator:
         counting_method: str = "full",
         max_nodes: int = 0,
     ) -> nx.Graph:
-        self.G.clear()
+        self._check_cancel()
+        if self.G.is_directed():
+            self.G = nx.Graph()
+        else:
+            self.G.clear()
+        self._node_rows = {}
         author_lists = [parse_author_list(raw) for raw in self.df["authors"]]
 
+        for row_pos, authors in enumerate(author_lists):
+            for author in authors:
+                self._node_rows.setdefault(author, set()).add(row_pos)
         all_authors = [a for lst in author_lists for a in lst]
         counts: Counter = Counter(all_authors)
         valid = {a for a, n in counts.items() if n >= min_publications}
@@ -501,12 +565,13 @@ class NetworkGenerator:
         colab: Counter = Counter()
         for lst in author_lists:
             flt = [a for a in lst if a in valid]
-            n = len(flt)
-            if n < 2:
+            if len(flt) < 2:
                 continue
             for a, b in combinations(sorted(flt), 2):
                 if counting_method == "fractional":
-                    colab[(a, b)] += 1.0 / n
+                    # VOSviewer manual, figures 7–8: N authors give 1/(N-1)
+                    # per link. Thresholds select nodes without reweighting papers.
+                    colab[(a, b)] += 1.0 / (len(lst) - 1)
                 else:
                     colab[(a, b)] += 1
 
@@ -526,22 +591,31 @@ class NetworkGenerator:
 
         partition = self.apply_clustering()
         self.compute_overlay_scores()
+        self._record_analysis("authors", counting=counting_method, normalization="none",
+                              minimum=min_publications, max_nodes=max_nodes)
         return self.G
 
     # ------------------------------------------------------------------ #
     #  Co-citation                                                          #
     # ------------------------------------------------------------------ #
     def build_cocitation_network(self, min_cocitations: int = 2, max_nodes: int = 0) -> nx.Graph:
-        self.G.clear()
+        self._check_cancel()
+        if self.G.is_directed():
+            self.G = nx.Graph()
+        else:
+            self.G.clear()
+        self._node_rows = {}
         ref_col = self._find_ref_col()
 
         ref_lists: list[list[str]] = []
-        for raw in self.df[ref_col].dropna():
+        for row_pos, raw in enumerate(self.df[ref_col]):
             if not isinstance(raw, str) or not raw.strip():
                 continue
-            refs = [r.strip() for r in raw.split(";") if r.strip()]
+            refs = list(dict.fromkeys(r.strip() for r in raw.split(";") if r.strip()))
             if refs:
                 ref_lists.append(refs)
+                for ref in refs:
+                    self._node_rows.setdefault(ref, set())
 
         all_refs = [r for lst in ref_lists for r in lst]
         counts: Counter = Counter(all_refs)
@@ -567,6 +641,8 @@ class NetworkGenerator:
         self._limitar_nos(max_nodes)
         partition = self.apply_clustering()
         self.compute_overlay_scores()
+        self._record_analysis("cocitation", counting="full", normalization="none",
+                              minimum=min_cocitations, max_nodes=max_nodes)
         return self.G
 
     # ------------------------------------------------------------------ #
@@ -574,41 +650,47 @@ class NetworkGenerator:
     # ------------------------------------------------------------------ #
     def build_bibliographic_coupling(self, min_shared_refs: int = 2, max_nodes: int = 0) -> nx.Graph:
         """Nodes = papers; edges = number of shared cited references."""
-        self.G.clear()
+        self._check_cancel()
+        if self.G.is_directed():
+            self.G = nx.Graph()
+        else:
+            self.G.clear()
+        self._node_rows = {}
         ref_col = self._find_ref_col()
 
         doc_refs: list[tuple[str, set[str]]] = []
-        for _, row in self.df.iterrows():
+        used_labels: set[str] = set()
+        reference_docs: dict[str, list[str]] = {}
+        for row_pos, (_, row) in enumerate(self.df.iterrows()):
             raw = row.get(ref_col, "")
             if not isinstance(raw, str) or not raw.strip():
                 continue
             refs = {r.strip() for r in raw.split(";") if r.strip()}
-            label = (
-                str(row.get("authors", "") or "")[:25].split(";")[0].strip()
-                + f" ({row.get('year', '?')})"
-            ).strip()
-            # Make label unique
-            base, i = label, 1
-            while any(lbl == label for lbl, _ in doc_refs):
-                label = f"{base} #{i}"
-                i += 1
+            year = int(row["year"]) if pd.notna(row["year"]) else "?"
+            base = (str(row.get("authors", ""))[:25].split(";")[0].strip()
+                    + f" ({year})").strip()
+            label, suffix = base, 1
+            while label in used_labels:
+                label = f"{base} #{suffix}"
+                suffix += 1
+            used_labels.add(label)
+            self._node_rows[label] = {row_pos}
             doc_refs.append((label, refs))
+            for ref in sorted(refs):
+                reference_docs.setdefault(ref, []).append(label)
 
-        for i in range(len(doc_refs)):
-            for j in range(i + 1, len(doc_refs)):
-                label_a, refs_a = doc_refs[i]
-                label_b, refs_b = doc_refs[j]
-                shared = len(refs_a & refs_b)
-                if shared >= min_shared_refs:
-                    for lbl in (label_a, label_b):
-                        if lbl not in self.G:
-                            self.G.add_node(lbl, size=12, label=lbl,
-                                            title=f"<b>{lbl}</b>")
-                    if self.G.has_edge(label_a, label_b):
-                        self.G[label_a][label_b]["weight"] += shared
-                    else:
-                        self.G.add_edge(label_a, label_b, weight=shared,
-                                        title=f"Refs. compartilhadas: {shared}")
+        shared_counts: Counter = Counter()
+        for labels in reference_docs.values():
+            self._check_cancel()
+            shared_counts.update(combinations(labels, 2))
+        for (label_a, label_b), shared in shared_counts.items():
+            if shared < min_shared_refs:
+                continue
+            for label in (label_a, label_b):
+                if label not in self.G:
+                    self.G.add_node(label, size=12, label=label, title=f"<b>{label}</b>")
+            self.G.add_edge(label_a, label_b, weight=shared,
+                            title=f"Refs. compartilhadas: {shared}")
 
         for n in self.G.nodes():
             deg = self.G.degree(n, weight="weight")
@@ -617,6 +699,8 @@ class NetworkGenerator:
         self._limitar_nos(max_nodes)
         partition = self.apply_clustering()
         self.compute_overlay_scores()
+        self._record_analysis("coupling", counting="full", normalization="none",
+                              minimum=min_shared_refs, max_nodes=max_nodes)
         return self.G
 
     # ------------------------------------------------------------------ #
@@ -638,23 +722,39 @@ class NetworkGenerator:
         """Nodes = papers; edges = A cites B (matched by DOI or author+year).
 
         Works best with Crossref/OpenAlex data that carry reference DOIs.
-        Falls back to first-author + year fuzzy matching for WoS/Scopus.
+        Falls back to first-author + year only when that key is unambiguous.
+        A strong identifier never falls back to a different work's weak key.
         """
-        self.G.clear()
+        self._check_cancel()
+        self.G = nx.DiGraph()
+        self._node_rows = {}
 
-        # Build lookup: doi → label  AND  (surname, year) → label
-        doi_map:   dict[str, str] = {}
-        fuzzy_map: dict[tuple, str] = {}
+        # Keep every candidate: overwriting a duplicate key silently assigns a
+        # citation to whichever homonym/duplicate happens to be the last row.
+        doi_map: dict[str, set[str]] = {}
+        fuzzy_map: dict[tuple, set[str]] = {}
         # OpenAlex: as referências são IDs (https://openalex.org/W…), não DOIs. Sem casar pelo
         # ID, um corpus do OpenAlex nunca gerava citação direta, mesmo com dezenas de artigos
         # do corpus citando uns aos outros.
-        oa_map:    dict[str, str] = {}
+        oa_map: dict[str, set[str]] = {}
         row_labels: list[str] = []
         labels_used: set[str] = set()
+        papers: dict[str, dict] = {}
+
+        def doi_in(text: str) -> str:
+            match = re.search(r"10\.\d{4,9}/[^\s<>\";]+", text, re.IGNORECASE)
+            if not match:
+                return ""
+            # Citation punctuation is not part of the DOI. Balanced parentheses
+            # inside a DOI are valid (notably older Wiley/Elsevier identifiers).
+            value = match.group().rstrip(".,").casefold()
+            while value.endswith(")") and value.count(")") > value.count("("):
+                value = value[:-1]
+            return value
 
         for _, row in self.df.iterrows():
-            doi = str(row.get("doi", "") or "").strip().lower().replace("https://doi.org/", "")
-            yr  = int(row.get("year", 0) or 0)
+            doi = doi_in(str(row.get("doi", "") or ""))
+            yr  = int(row["year"]) if pd.notna(row["year"]) else 0
             raw_auth = str(row.get("authors", "") or "")
             surname = raw_auth.split(";")[0].split(",")[0].strip().lower()
 
@@ -666,52 +766,94 @@ class NetworkGenerator:
                 suffix += 1
             labels_used.add(label)
             row_labels.append(label)
+            self._node_rows[label] = {len(row_labels) - 1}
+            paper_title = row.get("title", "")
+            papers[label] = {"paper_title": paper_title if isinstance(paper_title, str) else "", "doi": doi}
 
             oa = _id_openalex(row.get("openalex_id", ""))
             if oa:
-                oa_map[oa] = label
+                oa_map.setdefault(oa, set()).add(label)
             if doi:
-                doi_map[doi] = label
+                doi_map.setdefault(doi, set()).add(label)
             if surname and yr:
-                fuzzy_map[(surname, yr)] = label
+                fuzzy_map.setdefault((surname, yr), set()).add(label)
 
-        def _resolve_ref(ref_text: str) -> str | None:
+        diagnostics = dict(references=0, matched=0, unmatched=0, ambiguous=0,
+                           duplicate_targets=0, self_citations=0)
+
+        def unique(candidates: set[str], method: str) -> tuple[str, str] | None:
+            if len(candidates) == 1:
+                return next(iter(candidates)), method
+            diagnostics["ambiguous" if candidates else "unmatched"] += 1
+            return None
+
+        def _resolve_ref(ref_text: str) -> tuple[str, str] | None:
             ref_text = ref_text.strip()
             oa = _id_openalex(ref_text)
-            if oa and oa in oa_map:
-                return oa_map[oa]
-            # DOI match
-            doi_candidate = ref_text.lower().replace("https://doi.org/", "")
-            if doi_candidate in doi_map:
-                return doi_map[doi_candidate]
+            doi = doi_in(ref_text)
+            # Two strong identifiers in one reference must agree. An out-of-corpus
+            # identifier cannot be rescued by a coincident surname and year.
+            strong = []
+            if oa:
+                strong.append(oa_map.get(oa, set()))
+            if doi:
+                strong.append(doi_map.get(doi, set()))
+            if strong:
+                if any(not candidates for candidates in strong):
+                    diagnostics["unmatched"] += 1
+                    return None
+                candidates = set.intersection(*strong)
+                if not candidates:
+                    diagnostics["ambiguous"] += 1
+                    return None
+                return unique(candidates, "doi_openalex" if oa and doi else ("doi" if doi else "openalex"))
             # Fuzzy: extract year and first word as surname
             m = re.search(r"\b(19|20)\d{2}\b", ref_text)
             if m:
                 yr = int(m.group())
                 first_word = ref_text.split()[0].rstrip(",").lower() if ref_text else ""
-                return fuzzy_map.get((first_word, yr))
+                return unique(fuzzy_map.get((first_word, yr), set()), "author_year")
+            diagnostics["unmatched"] += 1
             return None
 
         cite_counts: Counter = Counter()
-        label_lookup: dict[str, str] = {}
+        match_methods: dict[tuple[str, str], str] = {}
 
         for (_, row), citing_label in zip(self.df.iterrows(), row_labels):
             # O rótulo de quem cita é o da própria linha: buscá-lo de novo por DOI ou
             # sobrenome+ano perdia artigos sem DOI e confundia homônimos do mesmo ano.
 
             refs_raw = str(row.get("references", "") or "")
-            for ref in refs_raw.split(";"):
-                cited_label = _resolve_ref(ref)
-                if cited_label and cited_label != citing_label:
-                    cite_counts[(citing_label, cited_label)] += 1
+            targets: set[str] = set()
+            for ref in (text.strip() for text in refs_raw.split(";") if text.strip()):
+                self._check_cancel()
+                diagnostics["references"] += 1
+                resolved = _resolve_ref(ref)
+                if not resolved:
+                    continue
+                cited_label, method = resolved
+                if cited_label == citing_label:
+                    diagnostics["self_citations"] += 1
+                elif cited_label in targets:
+                    diagnostics["duplicate_targets"] += 1
+                    if method != "author_year":
+                        match_methods[(citing_label, cited_label)] = method
+                else:
+                    targets.add(cited_label)
+                    diagnostics["matched"] += 1
+                    cite_counts[(citing_label, cited_label)] = 1
+                    match_methods[(citing_label, cited_label)] = method
+
+        self.G.graph["citation_matching"] = diagnostics
 
         for (src, tgt), n in cite_counts.items():
             if n >= min_citations:
                 for lbl in (src, tgt):
                     if lbl not in self.G:
                         self.G.add_node(lbl, size=12, label=lbl,
-                                        title=f"<b>{lbl}</b>")
-                self.G.add_edge(src, tgt, weight=n, title=f"Citações: {n}")
+                                        title=f"<b>{lbl}</b>", **papers[lbl])
+                self.G.add_edge(src, tgt, weight=n, title=f"Citações: {n}",
+                                match_method=match_methods[(src, tgt)])
 
         for n in self.G.nodes():
             self.G.nodes[n]["size"] = int(8 + self.G.degree(n, weight="weight") * 1.5)
@@ -719,6 +861,8 @@ class NetworkGenerator:
         self._limitar_nos(max_nodes)
         partition = self.apply_clustering()
         self.compute_overlay_scores()
+        self._record_analysis("citation", counting="full", normalization="none",
+                              minimum=min_citations, max_nodes=max_nodes)
         print(f"[Citação Direta] {self.G.number_of_nodes()} nós · {self.G.number_of_edges()} arestas\n")
         return self.G
 
@@ -730,7 +874,12 @@ class NetworkGenerator:
         edges = co-occurrence in same patent.
         Requires 'ipc' column with semicolon-separated codes.
         """
-        self.G.clear()
+        self._check_cancel()
+        if self.G.is_directed():
+            self.G = nx.Graph()
+        else:
+            self.G.clear()
+        self._node_rows = {}
         ipc_col = None
         for candidate in ("ipc", "IPC", "ipc_code", "classification", "Classification"):
             if candidate in self.df.columns:
@@ -743,11 +892,13 @@ class NetworkGenerator:
             )
 
         ipc_lists: list[list[str]] = []
-        for raw in self.df[ipc_col].dropna():
+        for row_pos, raw in enumerate(self.df[ipc_col]):
             if isinstance(raw, str) and raw.strip():
-                codes = [c.strip()[:4].upper() for c in raw.split(";") if c.strip()]
+                codes = list(dict.fromkeys(c.strip()[:4].upper() for c in raw.split(";") if c.strip()))
                 if codes:
                     ipc_lists.append(codes)
+                    for code in codes:
+                        self._node_rows.setdefault(code, set()).add(row_pos)
 
         all_codes = [c for lst in ipc_lists for c in lst]
         counts: Counter = Counter(all_codes)
@@ -774,6 +925,8 @@ class NetworkGenerator:
         self._limitar_nos(max_nodes)
         partition = self.apply_clustering()
         self.compute_overlay_scores()
+        self._record_analysis("ipc", counting="full", normalization="none",
+                              minimum=min_occurrence, max_nodes=max_nodes)
         print(f"[IPC] {self.G.number_of_nodes()} códigos · {self.G.number_of_edges()} arestas\n")
         return self.G
 
@@ -835,8 +988,12 @@ class NetworkGenerator:
             height="800px", width="100%",
             bgcolor="#ffffff", font_color="#334155",
             heading=title,
+            directed=self.G.is_directed(),
+            cdn_resources="in_line",
         )
-        net.from_nx(self.G)
+        # PyVis converts weight to width and rounds node sizes in place. Export a
+        # copy so saving, regenerating or exporting again preserves scientific data.
+        net.from_nx(self.G.copy())
         net.set_options(json.dumps({
             "nodes": {
                 "font": {"size": 13, "strokeWidth": 2, "strokeColor": "#ffffff", "color": "#334155"},

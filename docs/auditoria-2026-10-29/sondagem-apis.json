@@ -1,0 +1,128 @@
+[
+  {
+    "provider": "OpenAlex",
+    "query": "bibliometric analysis",
+    "filters": {
+      "year_start": 2020,
+      "year_end": 2022,
+      "type": "article",
+      "language": "en"
+    },
+    "api_key_used": false,
+    "count": 41280,
+    "count_s": 1.6176305420231074,
+    "browse_total": 41280,
+    "fetch_s": 0.9254597090184689,
+    "records": [
+      {
+        "title": "How to conduct a bibliometric analysis: An overview and guidelines",
+        "year": 2021,
+        "language": "en",
+        "document_type": "article",
+        "doi": "https://doi.org/10.1016/j.jbusres.2021.04.070"
+      },
+      {
+        "title": "Bibliometric Analysis using Bibliometrix an R Package",
+        "year": 2020,
+        "language": "en",
+        "document_type": "article",
+        "doi": "https://doi.org/10.5530/jscires.8.3.32"
+      },
+      {
+        "title": "Sample size in bibliometric analysis",
+        "year": 2020,
+        "language": "en",
+        "document_type": "article",
+        "doi": "https://doi.org/10.1007/s11192-020-03647-7"
+      }
+    ],
+    "year_range_respected": true,
+    "nonempty": true,
+    "total_s": 2.5431023340206593
+  },
+  {
+    "provider": "Crossref",
+    "query": "bibliometric analysis",
+    "filters": {
+      "year_start": 2020,
+      "year_end": 2022,
+      "type": "article",
+      "language": "en"
+    },
+    "api_key_used": false,
+    "count": 781660,
+    "count_s": 0.5892975409515202,
+    "scanned": 6,
+    "removed_language": 3,
+    "stop_error": false,
+    "stop_reason": "atingiu limite",
+    "fetch_s": 2.987131250090897,
+    "records": [
+      {
+        "title": "Group Analysis and Heir-Equations for Thin Liquid Films",
+        "year": 2021,
+        "language": "en",
+        "document_type": "article",
+        "doi": "10.1142/s1402925109000078"
+      },
+      {
+        "title": "Stability Analysis of Yee Schemes to PML and UPML for Maxwell Equations",
+        "year": 2021,
+        "language": "",
+        "document_type": "article",
+        "doi": "10.4208/jcm.2009.09-m2808"
+      },
+      {
+        "title": "The effects of two different continuous passive motion protocols on knee range of motion after total knee arthroplasty: a prospective analysis",
+        "year": 2020,
+        "language": "",
+        "document_type": "article",
+        "doi": "10.3944/aott.2009.412"
+      }
+    ],
+    "year_range_respected": true,
+    "nonempty": true,
+    "total_s": 3.5764535840135068
+  },
+  {
+    "provider": "PubMed",
+    "query": "bibliometric analysis",
+    "filters": {
+      "year_start": 2020,
+      "year_end": 2022,
+      "type": "article",
+      "language": "en"
+    },
+    "api_key_used": false,
+    "count": 5493,
+    "count_s": 0.7860471662133932,
+    "browse_total": 5493,
+    "fetch_s": 1.1746937080752105,
+    "records": [
+      {
+        "title": "Does the impact of medical publications vary by disease indication and publication type? An exploration using a novel, value-based, publication metric framework: the EMPIRE Index.",
+        "year": 2022,
+        "language": "eng",
+        "document_type": "article",
+        "doi": "10.12688/f1000research.75805.5"
+      },
+      {
+        "title": "Most Cited Articles in Body Contouring: A Bibliometric Analysis of the Past 45 Years.",
+        "year": 2024,
+        "language": "eng",
+        "document_type": "review",
+        "doi": "10.1177/22925503221120574"
+      },
+      {
+        "title": "The Most-Cited Publications in Gender-Affirming Surgery: A Cross-Sectional Bibliometric Analysis.",
+        "year": 2024,
+        "language": "eng",
+        "document_type": "article",
+        "doi": "10.1177/22925503221088845"
+      }
+    ],
+    "year_range_respected": false,
+    "nonempty": true,
+    "total_s": 1.9607517078984529
+  }
+]

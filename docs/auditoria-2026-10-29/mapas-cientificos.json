@@ -1,0 +1,468 @@
+{
+  "browser": "149.0.7827.55",
+  "headless": true,
+  "viewport": "1200x800",
+  "cases": {
+    "fracionada_autores": {
+      "framing": [
+        {
+          "node": "A1",
+          "inCanvas": true,
+          "underPanel": false
+        },
+        {
+          "node": "A2",
+          "inCanvas": true,
+          "underPanel": false
+        },
+        {
+          "node": "A3",
+          "inCanvas": true,
+          "underPanel": false
+        },
+        {
+          "node": "A4",
+          "inCanvas": true,
+          "underPanel": false
+        }
+      ],
+      "load_ms": 378,
+      "expected": {
+        "nodes": 4,
+        "edges": 4,
+        "labels": [
+          "A1",
+          "A2",
+          "A3",
+          "A4"
+        ],
+        "edge_weights": [
+          [
+            "A1",
+            "A2",
+            0.5
+          ],
+          [
+            "A1",
+            "A3",
+            1.5
+          ],
+          [
+            "A2",
+            "A3",
+            0.5
+          ],
+          [
+            "A2",
+            "A4",
+            1
+          ]
+        ],
+        "citation_matching": {}
+      },
+      "actual": {
+        "nodes": 4,
+        "edges": 4,
+        "labels": [
+          "A1",
+          "A2",
+          "A3",
+          "A4"
+        ],
+        "edge_weights": [
+          [
+            "A1",
+            "A2",
+            0.5
+          ],
+          [
+            "A1",
+            "A3",
+            1.5
+          ],
+          [
+            "A2",
+            "A3",
+            0.5
+          ],
+          [
+            "A2",
+            "A4",
+            1
+          ]
+        ]
+      },
+      "modes": {
+        "network": {
+          "active": "network",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        },
+        "overlay": {
+          "active": "overlay",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        },
+        "density": {
+          "active": "density",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        }
+      },
+      "errors": [],
+      "densityTimeline": {
+        "earlyVisible": 3,
+        "total": 4,
+        "changed": true
+      },
+      "strengthSizes": {
+        "strengths": [
+          2,
+          2,
+          2,
+          1
+        ],
+        "sizes": [
+          18,
+          18,
+          18,
+          10.5
+        ]
+      },
+      "edgeSegments": [
+        {
+          "key": "e0",
+          "hidden": false,
+          "source": {
+            "x": 505.853172206408,
+            "y": 115.19831769647001
+          },
+          "target": {
+            "x": 459.01859463959585,
+            "y": 318.07060256707666
+          },
+          "offset": {
+            "x": 300,
+            "y": 80
+          }
+        },
+        {
+          "key": "e1",
+          "hidden": false,
+          "source": {
+            "x": 505.853172206408,
+            "y": 115.19831769647001
+          },
+          "target": {
+            "x": 374.14682779359197,
+            "y": 99.99999403953552
+          },
+          "offset": {
+            "x": 300,
+            "y": 80
+          }
+        },
+        {
+          "key": "e2",
+          "hidden": false,
+          "source": {
+            "x": 459.01859463959585,
+            "y": 318.07060256707666
+          },
+          "target": {
+            "x": 374.14682779359197,
+            "y": 99.99999403953552
+          },
+          "offset": {
+            "x": 300,
+            "y": 80
+          }
+        },
+        {
+          "key": "e3",
+          "hidden": false,
+          "source": {
+            "x": 459.01859463959585,
+            "y": 318.07060256707666
+          },
+          "target": {
+            "x": 473.47115138905207,
+            "y": 500.0000059604645
+          },
+          "offset": {
+            "x": 300,
+            "y": 80
+          }
+        }
+      ],
+      "zoomWorked": true,
+      "hiddenClusters": 1,
+      "search": {
+        "selected": "A1",
+        "viewport": {
+          "x": 440.000018404973,
+          "y": 299.9999950921893
+        },
+        "camera": {
+          "x": 0.6646329256095765,
+          "y": 0.9620041919900271,
+          "angle": 0,
+          "ratio": 0.5
+        }
+      },
+      "searchInView": true,
+      "clickSelected": "A1",
+      "clickExpected": "A1",
+      "contractPassed": true
+    },
+    "fracionada_termos": {
+      "framing": [
+        {
+          "node": "a",
+          "inCanvas": true,
+          "underPanel": false
+        },
+        {
+          "node": "b",
+          "inCanvas": true,
+          "underPanel": false
+        }
+      ],
+      "load_ms": 370,
+      "expected": {
+        "nodes": 2,
+        "edges": 1,
+        "labels": [
+          "a",
+          "b"
+        ],
+        "edge_weights": [
+          [
+            "a",
+            "b",
+            1.5
+          ]
+        ],
+        "citation_matching": {}
+      },
+      "actual": {
+        "nodes": 2,
+        "edges": 1,
+        "labels": [
+          "a",
+          "b"
+        ],
+        "edge_weights": [
+          [
+            "a",
+            "b",
+            1.5
+          ]
+        ]
+      },
+      "modes": {
+        "network": {
+          "active": "network",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        },
+        "overlay": {
+          "active": "overlay",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        },
+        "density": {
+          "active": "density",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        }
+      },
+      "errors": [],
+      "densityTimeline": {
+        "earlyVisible": 2,
+        "total": 2,
+        "changed": false
+      },
+      "strengthSizes": {
+        "strengths": [
+          1.5,
+          1.5
+        ],
+        "sizes": [
+          18,
+          18
+        ]
+      },
+      "edgeSegments": [
+        {
+          "key": "e0",
+          "hidden": false,
+          "source": {
+            "x": 733.3333420753479,
+            "y": 446.05102340316614
+          },
+          "target": {
+            "x": 146.6666579246521,
+            "y": 153.9489765968339
+          },
+          "offset": {
+            "x": 300,
+            "y": 80
+          }
+        }
+      ],
+      "zoomWorked": true,
+      "hiddenClusters": 1,
+      "search": {
+        "selected": "a",
+        "viewport": {
+          "x": 440,
+          "y": 300.0000079460112
+        },
+        "camera": {
+          "x": 1,
+          "y": 0.25104939226366263,
+          "angle": 0,
+          "ratio": 0.5
+        }
+      },
+      "searchInView": true,
+      "clickSelected": "a",
+      "clickExpected": "a",
+      "contractPassed": true
+    },
+    "citacao_identificada": {
+      "framing": [
+        {
+          "node": "costa (2024)",
+          "inCanvas": true,
+          "underPanel": false
+        },
+        {
+          "node": "silva (2020)",
+          "inCanvas": true,
+          "underPanel": false
+        }
+      ],
+      "load_ms": 351,
+      "expected": {
+        "nodes": 2,
+        "edges": 1,
+        "labels": [
+          "costa (2024)",
+          "silva (2020)"
+        ],
+        "edge_weights": [
+          [
+            "costa (2024)",
+            "silva (2020)",
+            1
+          ]
+        ],
+        "citation_matching": {
+          "references": 3,
+          "matched": 1,
+          "unmatched": 0,
+          "ambiguous": 1,
+          "duplicate_targets": 1,
+          "self_citations": 0
+        }
+      },
+      "actual": {
+        "nodes": 2,
+        "edges": 1,
+        "labels": [
+          "costa (2024)",
+          "silva (2020)"
+        ],
+        "edge_weights": [
+          [
+            "costa (2024)",
+            "silva (2020)",
+            1
+          ]
+        ]
+      },
+      "modes": {
+        "network": {
+          "active": "network",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        },
+        "overlay": {
+          "active": "overlay",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        },
+        "density": {
+          "active": "density",
+          "export": "mapa_blicsa.png",
+          "controlsOverlap": false,
+          "densityBehindGraph": true
+        }
+      },
+      "errors": [],
+      "densityTimeline": {
+        "earlyVisible": 1,
+        "total": 2,
+        "changed": true
+      },
+      "strengthSizes": {
+        "strengths": [
+          1,
+          1
+        ],
+        "sizes": [
+          18,
+          18
+        ]
+      },
+      "edgeSegments": [
+        {
+          "key": "e0",
+          "hidden": false,
+          "source": {
+            "x": 733.3333420753479,
+            "y": 448.7248057895488
+          },
+          "target": {
+            "x": 146.6666579246521,
+            "y": 151.27519421045122
+          },
+          "offset": {
+            "x": 300,
+            "y": 80
+          }
+        }
+      ],
+      "zoomWorked": true,
+      "hiddenClusters": 1,
+      "search": {
+        "selected": "costa (2024)",
+        "viewport": {
+          "x": 440,
+          "y": 299.9999989616049
+        },
+        "camera": {
+          "x": 1,
+          "y": 0.24649180865668424,
+          "angle": 0,
+          "ratio": 0.5
+        }
+      },
+      "searchInView": true,
+      "clickSelected": "costa (2024)",
+      "clickExpected": "costa (2024)",
+      "contractPassed": true
+    }
+  },
+  "errors": []
+}

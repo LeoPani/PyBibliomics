@@ -22,6 +22,7 @@ BUG-02, filtros que apareciam e não filtravam nada.
 from __future__ import annotations
 
 import threading
+import copy
 from collections import OrderedDict
 from dataclasses import dataclass, field
 from typing import Sequence
@@ -172,6 +173,8 @@ def build_filters(base: dict | None, ativos: dict[str, list[str]], sort: str = "
     O OR vira uma lista de valores no mesmo campo; quem monta a string da API é o provider.
     """
     filtros = dict(base or {})
+    filtros.pop("sort", None)
+    filtros.pop("order", None)
     for campo, valores in (ativos or {}).items():
         vals = [v for v in valores if str(v).strip()]
         if not vals:
@@ -179,7 +182,11 @@ def build_filters(base: dict | None, ativos: dict[str, list[str]], sort: str = "
         if campo == "publication_year":
             filtros["year_values"] = list(vals)
         elif campo == "is_oa":
-            filtros["is_oa"] = str(vals[0]).lower() in ("true", "1", "sim", "yes")
+            choices = {str(v).lower() in ("true", "1", "sim", "yes") for v in vals}
+            if len(choices) == 1:
+                filtros["is_oa"] = choices.pop()
+            else:
+                filtros.pop("is_oa", None)
         else:
             filtros[campo] = vals[0] if len(vals) == 1 else list(vals)
     filtros.update(sort_to_api(sort))
@@ -202,14 +209,17 @@ class BrowseSession:
         # Teto de paginação do provider (0 = sem teto). Viaja em cada `Page` para o pager
         # anunciar só o que existe.
         self.browse_max = int(getattr(provider, "BROWSE_MAX_RESULTS", 0) or 0)
-        self.sort = "relevance"
+        initial_sort = self.base_filters.get("sort", "relevance")
+        self.sort = ("citations" if initial_sort == "citations" else
+                     ("date_asc" if self.base_filters.get("order") == "asc" else "date_desc")
+                     if initial_sort == "date" else "relevance")
         self.active_facets: dict[str, list[str]] = {}
         self.page = 1
         self.total = 0
         self.facets: dict[str, Facet] = {}
 
         self._token = 0
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._cache: OrderedDict[tuple, Page] = OrderedDict()
 
     # ── token: só a última query vence ──────────────────────────────────
@@ -263,11 +273,13 @@ class BrowseSession:
         else:
             atuais.append(v)
             ativo = True
+        self.next_token()
         self.page = 1               # trocar filtro sempre volta para a página 1
         return ativo
 
     def clear_facet(self, campo: str, valor: str | None = None):
         """Remove um chip. Sem valor, limpa a categoria inteira."""
+        self.next_token()
         if valor is None:
             self.active_facets.pop(campo, None)
         elif campo in self.active_facets:
@@ -277,12 +289,14 @@ class BrowseSession:
         self.page = 1
 
     def clear_all_facets(self):
+        self.next_token()
         self.active_facets.clear()
         self.page = 1
 
     def set_sort(self, sort: str):
         if sort not in SORTS:
             raise ValueError(f"ordenação inválida: {sort!r}")
+        self.next_token()
         self.sort = sort
         self.page = 1
 
@@ -309,38 +323,39 @@ class BrowseSession:
         Levanta nada: erro vira `Page.error`, para a UI mostrar o estado de erro com botão de
         tentar de novo em vez de engolir a falha.
         """
-        if page is not None:
-            self.page = max(1, int(page))
-        token = self.next_token()
-
-        chave = self.cache_key(self.page)
-        if use_cache and chave in self._cache:
-            self._cache.move_to_end(chave)
-            cacheada = self._cache[chave]
-            # Página do cache também precisa do token corrente, senão a UI a descarta.
-            return Page(records=cacheada.records, total=cacheada.total, page=cacheada.page,
-                        per_page=cacheada.per_page, token=token,
-                        browse_max=self.browse_max)
+        with self._lock:
+            if page is not None:
+                self.page = max(1, int(page))
+            token = self.next_token()
+            requested_page, per_page = self.page, self.per_page
+            query, filters = self.query, copy.deepcopy(self.current_filters())
+            chave = self.cache_key(requested_page)
+            previous_total = self.total
+            if use_cache and chave in self._cache:
+                self._cache.move_to_end(chave)
+                cached = copy.deepcopy(self._cache[chave])
+                cached.token = token
+                self.total = cached.total
+                return cached
 
         try:
             registros, total = self.provider.browse(
-                self.query, self.current_filters(), page=self.page,
-                per_page=self.per_page, cancel_event=cancel_event)
+                query, filters, page=requested_page,
+                per_page=per_page, cancel_event=cancel_event)
         except Exception as e:
-            # `total` do estado anterior vai junto: no teto de paginação o usuário precisa
-            # continuar vendo quantos resultados existem — é o que dá sentido à sugestão de
-            # refinar a busca ou importar tudo.
-            return Page(page=self.page, per_page=self.per_page, token=token,
-                        total=self.total, error=str(e), error_key=error_i18n_key(e),
+            return Page(page=requested_page, per_page=per_page, token=token,
+                        total=previous_total, error=str(e), error_key=error_i18n_key(e),
                         error_args=error_i18n_args(e), browse_max=self.browse_max)
 
-        self.total = int(total or 0)
-        p = Page(records=list(registros), total=self.total, page=self.page,
-                 per_page=self.per_page, token=token, browse_max=self.browse_max)
-        self._cache[chave] = p
-        self._cache.move_to_end(chave)
-        while len(self._cache) > CACHE_PAGINAS:
-            self._cache.popitem(last=False)
+        p = Page(records=list(registros), total=int(total or 0), page=requested_page,
+                 per_page=per_page, token=token, browse_max=self.browse_max)
+        with self._lock:
+            if self.is_current(token):
+                self.total = p.total
+                self._cache[chave] = copy.deepcopy(p)
+                self._cache.move_to_end(chave)
+                while len(self._cache) > CACHE_PAGINAS:
+                    self._cache.popitem(last=False)
         return p
 
     def cached_pages(self) -> int:
@@ -368,11 +383,16 @@ class BrowseSession:
             self.facets = {}
             return {}
 
+        with self._lock:
+            token = self._token
+            query = self.query
+            filters = {c: copy.deepcopy(self.filters_excluding(c)) for c in alvos}
+
         def uma(campo: str) -> tuple[str, Facet]:
             try:
                 # `filters_excluding`: a faceta não aplica o próprio filtro, senão marcar um
                 # valor apaga os outros da lista e trava o usuário na escolha que ele fez.
-                brutos = self.provider.facet(campo, self.query, self.filters_excluding(campo),
+                brutos = self.provider.facet(campo, query, filters[campo],
                                              top=top, cancel_event=cancel_event)
                 return campo, Facet(
                     field=campo,
@@ -392,7 +412,9 @@ class BrowseSession:
         # Ordem de exibição estável, independente de quem respondeu primeiro.
         por_campo = dict(pares)
         resultado = {c: por_campo[c] for c in alvos if c in por_campo}
-        self.facets = resultado
+        with self._lock:
+            if self.is_current(token):
+                self.facets = resultado
         return resultado
 
 

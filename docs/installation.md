@@ -2,7 +2,7 @@
 
 *Versão em português: [instalacao.md](instalacao.md)*
 
-**Common requirement: Python 3.11 or newer.** The pinned scientific stack (`numpy`, `pandas`,
+**For running from source: Python 3.11 or newer.** The prebuilt executable does not require Python. The pinned scientific stack (`numpy`, `pandas`,
 `scipy`, `networkx`) declares `requires-python >=3.11`; on 3.10 `pip install` fails to resolve
 the dependencies.
 
@@ -19,9 +19,11 @@ Download the file for your platform from the
 
 ### Windows
 
-1. Download `Blicsa-windows.exe`.
+1. Download `Blicsa.exe`. It is a portable executable: save it in a folder and run it without installing Python.
 2. Run it. SmartScreen may warn that the publisher is unknown — this is expected, the
    executable is not code-signed. Click **More info → Run anyway**.
+3. To update, close the old copy and replace the executable. Saved projects remain in the
+   `Blicsa` folder in your user directory and are not deleted when replacing the program.
 
 ### macOS
 

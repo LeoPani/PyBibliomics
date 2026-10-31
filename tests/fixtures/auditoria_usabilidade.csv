@@ -1,0 +1,13 @@
+title,authors,year,source,keywords,abstract,citations,references
+Estudo fictício 01,Autor A; Autor B,2020,Periódico de exemplo,inovação; conhecimento; universidade,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,0,r1; r2
+Estudo fictício 02,Autor B; Autor C,2021,Periódico de exemplo,inovação; conhecimento,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,1,r1; r2
+Estudo fictício 03,Autor C; Autor D,2022,Periódico de exemplo,universidade; transferência,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,0,r1; r2
+Estudo fictício 04,Autor D; Autor E,2023,Periódico de exemplo,redes; colaboração,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,3,r1; r2
+Estudo fictício 05,Autor E; Autor A,2024,Periódico de exemplo,redes; colaboração; ciência,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,0,r1; r2
+Estudo fictício 06,Autor A; Autor B,2020,Periódico de exemplo,ciência; colaboração,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,5,r1; r2
+Estudo fictício 07,Autor B; Autor C,2021,Periódico de exemplo,sustentabilidade; energia,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,0,
+Estudo fictício 08,Autor C; Autor D,2022,Periódico de exemplo,sustentabilidade; ambiente,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,7,
+Estudo fictício 09,Autor D; Autor E,,Periódico de exemplo,ambiente; energia,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,0,
+Estudo fictício 10,Autor E; Autor A,,Periódico de exemplo,isolado,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,9,
+Estudo fictício 11,Autor A; Autor B,2020,Periódico de exemplo,,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,0,
+Estudo fictício 02,Autor B; Autor C,2021,Periódico de exemplo,inovação; conhecimento,Base sintética para testar o aplicativo. Não representa uma pesquisa real.,1,r1; r2

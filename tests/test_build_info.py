@@ -7,6 +7,17 @@ import sys
 from core.build_info import make_build_info, load_build_info
 
 
+def test_build_metadata_reads_utf8_sources_with_windows_default_encoding(tmp_path, monkeypatch):
+    source = tmp_path / 'main.py'
+    source.write_text('__version__ = "2.1.0-beta.6"\n# Texto e aspas tipográficas ”\n', encoding='utf-8')
+    read_text = Path.read_text
+    def windows_read(path, *args, **kwargs):
+        kwargs.setdefault('encoding', 'cp1252')
+        return read_text(path, *args, **kwargs)
+    monkeypatch.setattr(Path, 'read_text', windows_read)
+    assert make_build_info(tmp_path)['version'] == '2.1.0-beta.6'
+
+
 def test_source_identity_is_deterministic_and_excludes_personal_data(tmp_path):
     (tmp_path / 'main.py').write_text('__version__ = "2.1.0-beta.4"\nraise RuntimeError("Do not import me")\n')
     (tmp_path / 'assets').mkdir()

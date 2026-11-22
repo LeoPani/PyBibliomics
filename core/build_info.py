@@ -13,7 +13,7 @@ import sys
 def make_build_info(root: Path) -> dict:
     """Hash runtime sources only; never read settings, credentials or research data."""
     root = Path(root)
-    version = next(ast.literal_eval(node.value) for node in ast.parse((root / 'main.py').read_text()).body
+    version = next(ast.literal_eval(node.value) for node in ast.parse((root / 'main.py').read_text(encoding='utf-8')).body
                    if isinstance(node, ast.Assign)
                    and any(isinstance(target, ast.Name) and target.id == '__version__' for target in node.targets))
     files = [root / 'main.py']
@@ -40,7 +40,7 @@ def load_build_info() -> dict:
     """Missing metadata means an older/unpackaged app, never an inferred build date."""
     root = Path(getattr(sys, '_MEIPASS', Path(__file__).resolve().parents[1]))
     try:
-        data = json.loads((root / 'assets/build-info.json').read_text())
+        data = json.loads((root / 'assets/build-info.json').read_text(encoding='utf-8'))
         return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}

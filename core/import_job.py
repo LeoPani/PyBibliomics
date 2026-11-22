@@ -246,11 +246,12 @@ class ImportJob:
         if self.filtrados_idioma:
             partes.append(f"filtrados por idioma {_fmt(self.filtrados_idioma)}")
         trilha = " · ".join(partes)
+        if self.cancelado or self.erro_rede:
+            from core.i18n import t
         if self.cancelado:
-            trilha += " · ⚠ cancelado pelo usuário — resultados parciais"
+            trilha += " · " + t("import.trail.cancelled")
         if self.erro_rede:
-            trilha += (f" · ⚠ interrompido por erro de rede — resultados parciais "
-                       f"({self.erro_rede[:60]})")
+            trilha += " · " + t("import.trail.network_error", error=self.erro_rede[:60])
         return trilha
 
 

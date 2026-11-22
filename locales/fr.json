@@ -664,5 +664,17 @@
   "map_gallery_error": "Impossible d’enregistrer cette carte. Réessayez.",
   "map_gallery_expired": "Cette carte n’est plus disponible dans Blicsa. Générez-la à nouveau pour l’enregistrer.",
   "map_gallery_offline": "Impossible de joindre Blicsa. Rouvrez l’application et la carte pour l’enregistrer.",
-  "map_gallery_no_map": "Générez ou ouvrez d’abord une carte."
+  "map_gallery_no_map": "Générez ou ouvrez d’abord une carte.",
+  "analysis.action.generate": "Générer la carte",
+  "analysis.action.plotly": "Ouvrir Plotly\ninteractif",
+  "analysis.action.label_clusters": "Nommer les groupes\navec l’IA",
+  "analysis.action.trends": "Tendances",
+  "analysis.action.word_cloud": "Nuage de mots",
+  "analysis.action.sankey": "Sankey (3 champs)",
+  "analysis.action.timeline": "Chronologie",
+  "analysis.action.bursts": "Pics de citations",
+  "analysis.action.thematic": "Carte thématique\n(Callon)",
+  "analysis.action.historiograph": "Historiographie des citations",
+  "import.trail.cancelled": "annulé par l’utilisateur — résultats partiels",
+  "import.trail.network_error": "interrompu par une erreur réseau — résultats partiels ({error})"
 }

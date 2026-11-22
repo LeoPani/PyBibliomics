@@ -33,7 +33,7 @@ USOS_LEGITIMOS = {
 #: Botões que DISPARAM a IA continuam amarelos — são a porta de entrada, e o amarelo ali
 #: reforça a mesma associação. Declarado no inventário como a única exceção.
 BOTOES_IA = ("✨ Blink", "Análise IA do Corpus", "_trigger_ai", "_trigger_import_ai_assistant",
-             "_trigger_seminal_insights")
+             "_trigger_seminal_insights", "_auto_label_clusters")
 
 #: Linhas ao redor do uso de amarelo que contam como "a mesma chamada".
 #:

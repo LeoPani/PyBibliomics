@@ -663,5 +663,17 @@
   "map_gallery_error": "Could not save this map. Try again.",
   "map_gallery_expired": "This map is no longer available in Blicsa. Generate it again to save it.",
   "map_gallery_offline": "Could not reach Blicsa. Open the app and the map again to save it.",
-  "map_gallery_no_map": "Generate or open a map first."
+  "map_gallery_no_map": "Generate or open a map first.",
+  "analysis.action.generate": "Generate map",
+  "analysis.action.plotly": "Open interactive\nPlotly",
+  "analysis.action.label_clusters": "Name clusters\nwith AI",
+  "analysis.action.trends": "Trends",
+  "analysis.action.word_cloud": "Word cloud",
+  "analysis.action.sankey": "Sankey (3 fields)",
+  "analysis.action.timeline": "Timeline",
+  "analysis.action.bursts": "Citation bursts",
+  "analysis.action.thematic": "Thematic map\n(Callon)",
+  "analysis.action.historiograph": "Citation historiography",
+  "import.trail.cancelled": "cancelled by the user — partial results",
+  "import.trail.network_error": "interrupted by a network error — partial results ({error})"
 }

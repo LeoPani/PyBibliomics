@@ -2193,58 +2193,38 @@ class BlicsaApp(ctk.CTk):
         viz_panel.grid_columnconfigure(0, weight=1)
         viz_panel.grid_rowconfigure(3, weight=1) # matplotlib canvas gets all vertical height
         
-        # Action buttons
-        br = ctk.CTkFrame(viz_panel, fg_color=CONTENT_BG)
+        # Two columns keep the analysis actions readable on laptop displays.
+        br = ctk.CTkFrame(viz_panel, fg_color=CONTENT_BG, corner_radius=0)
         br.grid(row=0, column=0, pady=(0, 4), sticky="ew")
-        br.grid_columnconfigure((0, 1, 2, 3), weight=1)
-
-        self._btn(br, "Gerar Mapa", self._run_mapping,
-                  height=44).grid(row=0, column=0, padx=4, sticky="ew")
+        br.grid_columnconfigure((0, 1), weight=1, uniform="analysis-actions")
+        actions = [
+            ("analysis.action.generate", self._run_mapping, RED, RED_HOV),
+            ("map_gallery_save", self._save_map_to_gallery, RED, RED_HOV),
+            ("analysis.action.plotly", self._open_plotly, BLUE, BLUE_HOV),
+            ("analysis.action.label_clusters", self._auto_label_clusters, YELLOW, YELLOW_HOV),
+            ("analysis.action.trends", self._open_trends, BLUE, BLUE_HOV),
+            ("analysis.action.word_cloud", self._show_wordcloud, BLUE, BLUE_HOV),
+            ("analysis.action.sankey", self._open_sankey, BLUE, BLUE_HOV),
+            ("analysis.action.timeline", self._open_timeline, BLUE, BLUE_HOV),
+            ("analysis.action.bursts", self._open_bursts, BLUE, BLUE_HOV),
+            ("analysis.action.thematic", self._open_thematic_map, BLUE, BLUE_HOV),
+            ("analysis.action.historiograph", self._open_historiograph, BLUE, BLUE_HOV),
+        ]
+        self._map_action_buttons = []
+        for index, (key, command, color, hover) in enumerate(actions):
+            button = self._btn(br, t(key), command, color=color, hover=hover, height=48)
+            button.configure(corner_radius=0)
+            if key == "analysis.action.label_clusters":
+                button.configure(text_color=INK)
+            button.grid(row=index // 2, column=index % 2,
+                        columnspan=2 if index == len(actions) - 1 else 1,
+                        padx=4, pady=(0 if index < 2 else 4, 0), sticky="ew")
+            self._map_action_buttons.append(button)
         self._mapping_cancel_btn = self._btn(br, t("map.cancel_generation"),
-                  self._mapping_cancel.set, height=30)
-        self._mapping_cancel_btn.grid(row=4, column=0, columnspan=3, padx=4, pady=4, sticky="ew")
+                                            self._mapping_cancel.set, height=30)
+        self._mapping_cancel_btn.configure(corner_radius=0)
+        self._mapping_cancel_btn.grid(row=6, column=0, columnspan=2, padx=4, pady=4, sticky="ew")
         self._mapping_cancel_btn.grid_remove()
-        self._btn(br, "Abrir Plotly Interativo",
-                  self._open_plotly, color="#1a4a7a",
-                  hover="#153a60", height=44).grid(
-            row=0, column=1, padx=4, sticky="ew")
-        
-        self._btn(br, t("map_gallery_save"),
-                  self._save_map_to_gallery,
-                  color=RED, hover=RED_HOV, height=44).grid(
-            row=0, column=2, padx=4, sticky="ew")
-
-        # Removing AI insights button since Blink Research sidebar is preferred
-            
-        self._btn(br, "Nomear Clusters", self._auto_label_clusters,
-                  color="#1a5a3a", hover="#144a2e", height=44).grid(
-            row=1, column=0, padx=4, pady=(4, 0), sticky="ew")
-        self._btn(br, "Tendências", self._open_trends,
-                  color=INK, hover=INK_HOV, height=44).grid(
-            row=1, column=1, padx=4, pady=(4, 0), sticky="ew")
-        # BLUE: a nuvem de palavras é DADO do corpus, não conteúdo gerado por IA.
-        self._btn(br, "Word Cloud", self._show_wordcloud,
-                  color=BLUE, hover=BLUE_HOV, height=44).grid(
-            row=1, column=2, columnspan=2, padx=4, pady=(4, 0), sticky="ew")
-
-        # Row 2 Actions
-        self._btn(br, "Sankey (3 Campos)", self._open_sankey,
-                  color="#D4A017", hover="#b88a10", height=44).grid(
-            row=2, column=0, padx=4, pady=(4, 0), sticky="ew")
-        self._btn(br, "⏳  Linha do Tempo", self._open_timeline,
-                  color="#1a4a7a", hover="#153a60", height=44).grid(
-            row=2, column=1, padx=4, pady=(4, 0), sticky="ew")
-        self._btn(br, "Surtos (Bursts)", self._open_bursts,
-                  color="#800020", hover="#600018", height=44).grid(
-            row=2, column=2, padx=4, pady=(4, 0), sticky="ew")
-
-        # Row 3 Actions
-        self._btn(br, "Mapa Temático (Callon)", self._open_thematic_map,
-                  color="#2A9D8F", hover="#207a6f", height=44).grid(
-            row=3, column=0, padx=4, pady=(4, 0), sticky="ew")
-        self._btn(br, "⏳  Historiografia de Citações", self._open_historiograph,
-                  color="#E76F51", hover="#c9583c", height=44).grid(
-            row=3, column=1, padx=4, pady=(4, 0), sticky="ew")
 
         # Search + style controls
         ctrl = ctk.CTkFrame(viz_panel, fg_color=CONTENT_BG)

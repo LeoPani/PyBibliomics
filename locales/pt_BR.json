@@ -663,5 +663,17 @@
   "map_gallery_error": "Não foi possível salvar este mapa. Tente novamente.",
   "map_gallery_expired": "Este mapa não está mais disponível no Blicsa. Gere-o novamente para salvar.",
   "map_gallery_offline": "Não foi possível conectar ao Blicsa. Reabra o aplicativo e o mapa para salvar.",
-  "map_gallery_no_map": "Gere ou abra um mapa primeiro."
+  "map_gallery_no_map": "Gere ou abra um mapa primeiro.",
+  "analysis.action.generate": "Gerar mapa",
+  "analysis.action.plotly": "Abrir Plotly\ninterativo",
+  "analysis.action.label_clusters": "Nomear clusters\ncom IA",
+  "analysis.action.trends": "Tendências",
+  "analysis.action.word_cloud": "Nuvem de palavras",
+  "analysis.action.sankey": "Sankey (3 campos)",
+  "analysis.action.timeline": "Linha do tempo",
+  "analysis.action.bursts": "Surtos (bursts)",
+  "analysis.action.thematic": "Mapa temático\n(Callon)",
+  "analysis.action.historiograph": "Historiografia de citações",
+  "import.trail.cancelled": "cancelado pelo usuário — resultados parciais",
+  "import.trail.network_error": "interrompido por erro de rede — resultados parciais ({error})"
 }

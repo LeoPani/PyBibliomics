@@ -244,9 +244,37 @@ def test_persistent_network_error_leaves_partial_and_warns_in_the_trail():
     parcial = job.consume(lotes())
     assert len(parcial) == 50
     trilha = job.trail()
-    assert "⚠ interrompido por erro de rede" in trilha
+    assert "interrompido por erro de rede" in trilha
     assert "resultados parciais" in trilha
     assert "HTTP 429" in trilha, "a trilha deveria dizer o motivo"
+
+
+@pytest.mark.parametrize("lang,cancelled,network_error,partial", [
+    ("pt_BR", "cancelado pelo usuário", "interrompido por erro de rede", "resultados parciais"),
+    ("en", "cancelled by the user", "interrupted by a network error", "partial results"),
+    ("fr", "annulé par l’utilisateur", "interrompu par une erreur réseau", "résultats partiels"),
+])
+def test_partial_result_warnings_follow_the_selected_language(lang, cancelled, network_error, partial):
+    from core import i18n
+
+    previous_lang = i18n.get_lang()
+    try:
+        i18n.load_locales(lang)
+        job = ImportJob(total_encontrado=100, limite=None)
+        job.cancel()
+        assert cancelled in job.trail()
+        assert partial in job.trail()
+
+        job = ImportJob(total_encontrado=100, limite=None)
+        job.erro_rede = "HTTP 429 " + "x" * 100
+        trail = job.trail()
+        assert network_error in trail
+        assert partial in trail
+        assert job.erro_rede[:60] in trail
+        assert job.erro_rede not in trail
+        assert "{error}" not in trail
+    finally:
+        i18n.load_locales(previous_lang)
 
 
 def test_clean_run_has_no_warning_in_the_trail():

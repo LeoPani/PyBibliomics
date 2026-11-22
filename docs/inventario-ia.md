@@ -97,7 +97,9 @@ não quer dizer nada.
 
 ### O que continua amarelo, e por quê
 
-Os **botões que disparam a IA** (`✨ Blink`, `Análise IA do Corpus`) continuam amarelos. Eles
+Os **botões que disparam a IA** (`✨ Blink`, `Análise IA do Corpus`, `Nomear clusters com IA`)
+continuam amarelos. O botão de clusters aciona `_auto_label_clusters` e usa texto `INK`
+sobre o fundo amarelo, preservando o contraste. Eles
 não são conteúdo gerado — são a porta de entrada da IA, e o amarelo ali reforça a mesma
 associação: amarelo = máquina. É a única exceção, e é coerente com a regra em vez de furá-la.
 

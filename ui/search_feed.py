@@ -549,6 +549,18 @@ class SearchFeedView(ctk.CTkFrame):
 
     def set_filter_scope(self, text: str):
         """Explain source semantics beside the actual results, including print/online dates."""
+        self._scope_base = text or ""
+        self._render_scope()
+
+    def set_scope_note(self, note: str):
+        """Onde a string foi procurada (e quantos viriam no outro escopo), na linha de baixo
+        da explicação da fonte. Chega depois da lista: é uma contagem a mais."""
+        self._scope_note = note or ""
+        self._render_scope()
+
+    def _render_scope(self):
+        text = "\n".join(p for p in (getattr(self, "_scope_base", ""),
+                                     getattr(self, "_scope_note", "")) if p)
         self.scope_lbl.configure(text=text)
         if text:
             self._header.configure(height=112)

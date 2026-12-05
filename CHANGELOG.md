@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Não lançado]
 
+### Alterado
+- Busca no OpenAlex: a string passa a ser procurada em título, resumo e palavras-chave
+  (`title_abstract_keywords.search`), e não mais também no texto completo. Na auditoria de
+  relevância com as quatro strings dos projetos, o texto completo multiplicava os resultados
+  por 9 a 29 e só 12% de uma amostra rotulada de 200 era relevante, contra 57% sem ele.
+  A opção "Incluir texto completo", ao lado do seletor de base, volta ao comportamento
+  anterior. A linha "Tudo" da busca por campo segue a mesma escolha, e `TITLE-ABS-KEY(...)`
+  vira o campo de título, resumo e palavras-chave.
+
+### Adicionado
+- O cabeçalho dos resultados e a trilha de contagem mostram quantos resultados viriam com o
+  escopo trocado; o número é gravado no histórico do projeto (`encontrados_outro_escopo`).
+- "Re-executar" (Histórico) numa busca do OpenAlex gravada antes desta versão marca "Incluir texto completo",
+  para reproduzir o corpus original.
+
 ## [2.1.0-beta.6] - 2026-10-30
 
 ### Corrigido

@@ -25,5 +25,7 @@ SPACING_GRID = 8
 #: Cores dos clusters do mapa. **Sem amarelo de propósito**: nó do mapa é DADO, e o amarelo
 #: do design system significa "gerado por IA" (ver docs/inventario-ia.md). Um cluster amarelo
 #: seria lido como "este cluster foi gerado por IA", que é falso.
-CLUSTER_PALETTE = ["#DF3117", "#1E4DA0", "#C97B2D", "#141414", "#7A9E7E", "#B65CA2", "#5CB0B8", "#8A6FB0"]
+#: A lista mora em `core/design_tokens.py` porque o núcleo também precisa dela e núcleo não
+#: importa interface; aqui fica a re-exportação, que é a API documentada dos tokens.
+from core.design_tokens import CLUSTER_PALETTE   # noqa: E402,F401
 FONT_FAMILY = ("Archivo", "Segoe UI", "Helvetica")

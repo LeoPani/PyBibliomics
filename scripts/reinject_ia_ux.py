@@ -72,10 +72,12 @@ CASOS = [
      "Configure abaixo.",
      "tests/test_ai_onboarding.py::test_custo_zero_esta_declarado_nos_tres_idiomas"),
     # ── Fase 2: amarelo como marcador de IA ──
+    # A paleta saiu de ui/design_tokens.py para core/design_tokens.py quando as três
+    # definições divergentes viraram uma só; ui/ agora re-exporta.
     ("amarelo volta para a paleta de clusters (dado)",
-     "ui/design_tokens.py",
-     'CLUSTER_PALETTE = ["#DF3117", "#1E4DA0", "#C97B2D",',
-     'CLUSTER_PALETTE = ["#DF3117", "#1E4DA0", "#F5BE00",',
+     "core/design_tokens.py",
+     '    "#C97B2D",   # ocre',
+     '    "#F5BE00",   # ocre',
      "tests/test_ai_marking.py::test_paleta_de_clusters_nao_tem_amarelo"),
 
     ("badge de citações volta a ser amarelo",

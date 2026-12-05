@@ -106,6 +106,32 @@ def caminho_do_recurso(relativo: str) -> str:
     return os.path.join(base, relativo)
 
 
+def _carrega_tema() -> None:
+    """Carrega o tema do design system. Sem isto, vale o padrão de fábrica.
+
+    O `set_appearance_mode("Light")` acima escolhe claro contra escuro DENTRO do tema
+    vigente; ele não escolhe tema nenhum. Enquanto `assets/theme/blicsa.json` não existiu,
+    o tema vigente era o de fábrica do CustomTkinter: raio de canto 6 e azul `#3B8ED0` em
+    todo widget que não recebesse `corner_radius=0` e `fg_color=` no próprio construtor —
+    205 dos 345 widgets instanciados em `main.py` e `ui/`. Ver
+    `docs/DIAGNOSTICO-TEMA-E-PALETA.md`.
+
+    Falha aqui é ALTA e aparece no log: o app continua de pé, mas com a cara errada, e
+    ninguém descobre isso por conta própria olhando a tela. O recuo para o tema embutido é
+    explícito porque `ThemeManager.load_theme` substitui o dicionário inteiro ANTES de
+    validá-lo: interrompido no meio, ele deixa o tema pela metade, e aí o app nem abre.
+    """
+    caminho = caminho_do_recurso(os.path.join("assets", "theme", "blicsa.json"))
+    try:
+        ctk.set_default_color_theme(caminho)
+    except Exception as exc:                                  # noqa: BLE001
+        log.error("Tema do design system não carregou (%s): %s. A interface vai subir com "
+                  "o tema de fábrica do CustomTkinter — cantos arredondados e azul fora da "
+                  "paleta.", caminho, exc)
+        ctk.set_default_color_theme("blue")
+
+
+_carrega_tema()
 
 OUTPUT_DIR  = Path(__file__).parent   # leitura de assets empacotados
 
@@ -1778,10 +1804,13 @@ class BlicsaApp(ctk.CTk):
         self._research_context_bar = ResearchContextBar(
             chat_container, valor=getattr(self, "_research_context", ""),
             on_change=self._on_research_context_change)
-        # `padx=6` iguala o recuo interno que o CTkScrollableFrame do histórico aplica
-        # sozinho. Medido: sem isto o histórico começa em x=266 e o resto em x=260, e a
-        # quebra de alinhamento aparece na borda esquerda de toda a coluna.
-        self._research_context_bar.pack(fill="x", padx=6, pady=(0, 16))
+        # Sem `padx`: as três linhas e o histórico começam no mesmo x sozinhos.
+        # Havia aqui, no `input_f` e no `sug_f` um `padx=6` compensando o recuo interno que o
+        # CTkScrollableFrame aplicava — recuo que era o próprio raio de canto 6 do tema de
+        # fábrica. Com o tema do design system (raio 0) o recuo é 0, e a compensação virou o
+        # desalinhamento: histórico em x=260 e o resto em x=266.
+        # Guardado por tests/test_layout_blink.py::test_a_coluna_do_chat_comeca_toda_no_mesmo_x.
+        self._research_context_bar.pack(fill="x", pady=(0, 16))
 
         self._research_chat_history_main = ctk.CTkScrollableFrame(chat_container, fg_color="transparent")
         self._empacotar_historico()
@@ -1805,7 +1834,7 @@ class BlicsaApp(ctk.CTk):
         # O efeito era visível e confuso: montado do zero o campo ficava embaixo, e depois de
         # configurar a chave ele aparecia ACIMA da conversa. Preso ao rodapé, a ordem em que
         # cada um é (re)empacotado deixa de importar.
-        input_f.pack(side="bottom", fill="x", padx=6, pady=(10, 0))
+        input_f.pack(side="bottom", fill="x", pady=(10, 0))
 
         self._research_chat_input_main = ctk.CTkEntry(input_f, placeholder_text=t("blink.placeholder"), placeholder_text_color=MUTED, font=ctk.CTkFont(size=14), fg_color=WHITE_CARD, text_color=INK, height=44, corner_radius=0, border_width=2, border_color=INK)
         self._research_chat_input_main.pack(side="left", fill="x", expand=True, padx=(0, 10))
@@ -1911,7 +1940,7 @@ class BlicsaApp(ctk.CTk):
         # forma de mandar uma pergunta pronta sem digitá-la: sumindo, a partir da segunda
         # pergunta o atalho deixava de existir. Custam duas linhas de rodapé; valem.
         sug_f = ctk.CTkFrame(chat_container, fg_color="transparent")
-        sug_f.pack(side="bottom", fill="x", padx=6)
+        sug_f.pack(side="bottom", fill="x")
         self._blink_sug_frame = sug_f
         
         sugs = [
@@ -2672,7 +2701,7 @@ class BlicsaApp(ctk.CTk):
         list_f.grid(row=1, column=0, sticky="ew", padx=30, pady=20)
         
         for i, (text, var) in enumerate(options):
-            card = ctk.CTkFrame(list_f, fg_color=CARD_BG, corner_radius=8)
+            card = ctk.CTkFrame(list_f, fg_color=CARD_BG, corner_radius=0)
             card.pack(fill="x", pady=5)
             cb = ctk.CTkCheckBox(
                 card, text=text, variable=var, 

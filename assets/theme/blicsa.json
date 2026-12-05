@@ -1,0 +1,376 @@
+{
+  "_sobre": {
+    "nota": [
+      "Tema do Blicsa — neoplasticismo. Fonte da verdade da cor e do raio de canto na interface.",
+      "Regras invioláveis do design system: raio de canto 0 em TODA classe, zero sombras, zero",
+      "gradientes. Antes deste arquivo existir, nenhum tema era carregado e o CustomTkinter caía",
+      "no padrão de fábrica: raio 6 e azul #3B8ED0 em todo widget que não recebesse cor e raio no",
+      "próprio construtor — 205 dos 345 widgets instanciados. Ver docs/DIAGNOSTICO-TEMA-E-PALETA.md.",
+      "Cada cor é um par [claro, escuro] exigido pelo CustomTkinter. Os dois lados são iguais de",
+      "propósito: o design system é papel e tinta, e não define paleta escura. Enquanto não",
+      "definir, o modo escuro não inventa cor fora dos tokens.",
+      "Tokens espelhados de ui/design_tokens.py: paper #F6F4EE, ink #141414, red #DF3117",
+      "(hover #B82812), blue #1E4DA0 (hover #163A78), yellow #F5BE00 (hover #C99A00),",
+      "muted #8A877F, card branco #FFFFFF.",
+      "CTkFont fica de fora de propósito: a tipografia Archivo não é carregada por este arquivo",
+      "e mexer na família aqui mudaria métrica de texto em toda a interface."
+    ]
+  },
+  "CTk": {
+    "fg_color": [
+      "#F6F4EE",
+      "#F6F4EE"
+    ]
+  },
+  "CTkToplevel": {
+    "fg_color": [
+      "#F6F4EE",
+      "#F6F4EE"
+    ]
+  },
+  "CTkFrame": {
+    "corner_radius": 0,
+    "border_width": 0,
+    "fg_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "top_fg_color": [
+      "#F6F4EE",
+      "#F6F4EE"
+    ],
+    "border_color": [
+      "#141414",
+      "#141414"
+    ]
+  },
+  "CTkButton": {
+    "corner_radius": 0,
+    "border_width": 0,
+    "fg_color": [
+      "#DF3117",
+      "#DF3117"
+    ],
+    "hover_color": [
+      "#B82812",
+      "#B82812"
+    ],
+    "border_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "text_color_disabled": [
+      "#8A877F",
+      "#8A877F"
+    ]
+  },
+  "CTkLabel": {
+    "corner_radius": 0,
+    "fg_color": "transparent",
+    "text_color": [
+      "#141414",
+      "#141414"
+    ]
+  },
+  "CTkEntry": {
+    "corner_radius": 0,
+    "border_width": 2,
+    "fg_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "border_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ],
+    "placeholder_text_color": [
+      "#8A877F",
+      "#8A877F"
+    ]
+  },
+  "CTkCheckBox": {
+    "corner_radius": 0,
+    "border_width": 2,
+    "fg_color": [
+      "#DF3117",
+      "#DF3117"
+    ],
+    "border_color": [
+      "#141414",
+      "#141414"
+    ],
+    "hover_color": [
+      "#B82812",
+      "#B82812"
+    ],
+    "checkmark_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color_disabled": [
+      "#8A877F",
+      "#8A877F"
+    ]
+  },
+  "CTkSwitch": {
+    "corner_radius": 0,
+    "border_width": 2,
+    "button_length": 0,
+    "fg_color": [
+      "#8A877F",
+      "#8A877F"
+    ],
+    "progress_color": [
+      "#1E4DA0",
+      "#1E4DA0"
+    ],
+    "button_color": [
+      "#141414",
+      "#141414"
+    ],
+    "button_hover_color": [
+      "#333333",
+      "#333333"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color_disabled": [
+      "#8A877F",
+      "#8A877F"
+    ]
+  },
+  "CTkRadioButton": {
+    "corner_radius": 0,
+    "border_width_checked": 6,
+    "border_width_unchecked": 2,
+    "fg_color": [
+      "#1E4DA0",
+      "#1E4DA0"
+    ],
+    "border_color": [
+      "#141414",
+      "#141414"
+    ],
+    "hover_color": [
+      "#163A78",
+      "#163A78"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color_disabled": [
+      "#8A877F",
+      "#8A877F"
+    ]
+  },
+  "CTkProgressBar": {
+    "corner_radius": 0,
+    "border_width": 0,
+    "fg_color": [
+      "#8A877F",
+      "#8A877F"
+    ],
+    "progress_color": [
+      "#F5BE00",
+      "#F5BE00"
+    ],
+    "border_color": [
+      "#141414",
+      "#141414"
+    ]
+  },
+  "CTkSlider": {
+    "corner_radius": 0,
+    "button_corner_radius": 0,
+    "border_width": 6,
+    "button_length": 0,
+    "fg_color": [
+      "#8A877F",
+      "#8A877F"
+    ],
+    "progress_color": [
+      "#1E4DA0",
+      "#1E4DA0"
+    ],
+    "button_color": [
+      "#DF3117",
+      "#DF3117"
+    ],
+    "button_hover_color": [
+      "#B82812",
+      "#B82812"
+    ]
+  },
+  "CTkOptionMenu": {
+    "corner_radius": 0,
+    "fg_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "button_color": [
+      "#141414",
+      "#141414"
+    ],
+    "button_hover_color": [
+      "#333333",
+      "#333333"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color_disabled": [
+      "#8A877F",
+      "#8A877F"
+    ]
+  },
+  "CTkComboBox": {
+    "corner_radius": 0,
+    "border_width": 2,
+    "fg_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "border_color": [
+      "#141414",
+      "#141414"
+    ],
+    "button_color": [
+      "#141414",
+      "#141414"
+    ],
+    "button_hover_color": [
+      "#333333",
+      "#333333"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color_disabled": [
+      "#8A877F",
+      "#8A877F"
+    ]
+  },
+  "CTkScrollbar": {
+    "corner_radius": 0,
+    "border_spacing": 4,
+    "fg_color": "transparent",
+    "button_color": [
+      "#8A877F",
+      "#8A877F"
+    ],
+    "button_hover_color": [
+      "#141414",
+      "#141414"
+    ]
+  },
+  "CTkSegmentedButton": {
+    "corner_radius": 0,
+    "border_width": 2,
+    "fg_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "selected_color": [
+      "#1E4DA0",
+      "#1E4DA0"
+    ],
+    "selected_hover_color": [
+      "#163A78",
+      "#163A78"
+    ],
+    "unselected_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "unselected_hover_color": [
+      "#F6F4EE",
+      "#F6F4EE"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color_disabled": [
+      "#8A877F",
+      "#8A877F"
+    ]
+  },
+  "CTkTextbox": {
+    "corner_radius": 0,
+    "border_width": 0,
+    "fg_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "border_color": [
+      "#141414",
+      "#141414"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ],
+    "scrollbar_button_color": [
+      "#8A877F",
+      "#8A877F"
+    ],
+    "scrollbar_button_hover_color": [
+      "#141414",
+      "#141414"
+    ]
+  },
+  "CTkScrollableFrame": {
+    "label_fg_color": [
+      "#F6F4EE",
+      "#F6F4EE"
+    ]
+  },
+  "DropdownMenu": {
+    "fg_color": [
+      "#FFFFFF",
+      "#FFFFFF"
+    ],
+    "hover_color": [
+      "#F6F4EE",
+      "#F6F4EE"
+    ],
+    "text_color": [
+      "#141414",
+      "#141414"
+    ]
+  },
+  "CTkFont": {
+    "macOS": {
+      "family": "SF Display",
+      "size": 13,
+      "weight": "normal"
+    },
+    "Windows": {
+      "family": "Roboto",
+      "size": 13,
+      "weight": "normal"
+    },
+    "Linux": {
+      "family": "Roboto",
+      "size": 13,
+      "weight": "normal"
+    }
+  }
+}

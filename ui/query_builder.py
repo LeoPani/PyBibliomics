@@ -1,5 +1,7 @@
 import customtkinter as ctk
 
+from ui.design_tokens import BLUE
+
 FIELD_MAP = {
     "Título, Resumo e Palavras": "TITLE-ABS-KEY",
     "Apenas Título": "TITLE",
@@ -42,7 +44,7 @@ class QueryBuilderDialog(ctk.CTkToplevel):
         
         ctk.CTkLabel(preview_frame, text="Pré-visualização da Query:", font=ctk.CTkFont(size=12, weight="bold"), text_color=("gray30", "gray60")).pack(anchor="w", padx=10, pady=(5, 0))
         
-        self.preview_lbl = ctk.CTkLabel(preview_frame, text="", font=ctk.CTkFont(family="Courier", size=13), text_color=("#1f538d", "#639dda"), wraplength=700, justify="left")
+        self.preview_lbl = ctk.CTkLabel(preview_frame, text="", font=ctk.CTkFont(family="Courier", size=13), text_color=BLUE, wraplength=700, justify="left")
         self.preview_lbl.pack(fill="x", padx=10, pady=(2, 10), anchor="w")
         
         # --- Submit ---
@@ -141,7 +143,7 @@ class QueryBuilderDialog(ctk.CTkToplevel):
         if not q:
             self.preview_lbl.configure(text="[ Digite um termo acima para iniciar ]", text_color=("gray50", "gray50"))
         else:
-            self.preview_lbl.configure(text=q, text_color=("#1f538d", "#639dda"))
+            self.preview_lbl.configure(text=q, text_color=BLUE)
 
     def submit(self):
         final_query = self._build_query_string()

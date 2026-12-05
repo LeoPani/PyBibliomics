@@ -9,9 +9,11 @@ dado usa amarelo.
 """
 
 import ast
+import io
 import json
 import re
 import subprocess
+import tokenize
 from pathlib import Path
 
 import pytest
@@ -28,6 +30,15 @@ USOS_LEGITIMOS = {
     "ui/styles.py":              "reexporta o token",
     "ui/ai_marking.py":          "a marcação de IA em si",
     "ui/ai_onboarding_panel.py": "declara explicitamente que NÃO usa amarelo",
+    # Os dois abaixo só apareceram quando o descarte de comentário foi consertado (ver
+    # `_linhas_de_codigo`): o guarda antigo cortava a linha no primeiro `#`, e numa lista de
+    # cores esse `#` é o da PRIMEIRA cor, então nada depois dela era examinado.
+    "core/map_render.py":        "extremo quente da rampa contínua do overlay, azul→verde→amarelo "
+                                 "como no VOSviewer; declarada ali como a única rampa da UI",
+    "core/map_animation.py":     "composição neoplasticista do pôster exportado, onde o amarelo é "
+                                 "cor de marca e não marcação de conteúdo",
+    "scripts/reinject_ia_ux.py": "matriz de reinjeção de defeitos: carrega de propósito a versão "
+                                 "ERRADA de cada trecho, para checar que a suíte fica vermelha",
 }
 
 #: Botões que DISPARAM a IA continuam amarelos — são a porta de entrada, e o amarelo ali
@@ -44,19 +55,53 @@ BOTOES_IA = ("✨ Blink", "Análise IA do Corpus", "_trigger_ai", "_trigger_impo
 JANELA_DA_CHAMADA = 4
 
 
+def _linhas_de_codigo(texto: str) -> list[str]:
+    """As linhas com os COMENTÁRIOS apagados, e só eles. Nunca `split("#", 1)`.
+
+    O corte no primeiro `#` da linha foi o que cegou este guarda por meses. Numa lista de
+    cores o primeiro `#` é o da PRIMEIRA COR, não o de um comentário:
+
+        CLUSTER_PALETTE = ['#DF3117', '#1E4DA0', '#F5BE00', ...]
+
+    virava `CLUSTER_PALETTE = ['`, e o amarelo do meio ficava invisível. Foi exatamente
+    assim que `#F5BE00` entrou na paleta de clusters que o app usa e o teste continuou
+    verde — ver `docs/DIAGNOSTICO-TEMA-E-PALETA.md`. O `tokenize` sabe a diferença entre
+    `#` dentro de literal de string e `#` de comentário, porque lê o arquivo como Python.
+
+    Arquivo que não tokeniza (sintaxe inválida) volta inteiro: no escuro, o guarda examina
+    DEMAIS, nunca de menos.
+    """
+    linhas = texto.splitlines()
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(texto).readline))
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return linhas
+    for tok in tokens:
+        if tok.type != tokenize.COMMENT:
+            continue
+        (lin, col_ini), (_, col_fim) = tok.start, tok.end
+        alvo = linhas[lin - 1]
+        linhas[lin - 1] = alvo[:col_ini] + " " * (col_fim - col_ini) + alvo[col_fim:]
+    return linhas
+
+
 # ── Conformidade: o amarelo não escapa do inventário ──────────────────────────────
 
 def test_amarelo_nao_e_usado_fora_do_inventario():
     """Varredura de código. Um uso novo de amarelo em dado passaria despercebido em revisão."""
     r = subprocess.run(["git", "ls-files", "*.py"], capture_output=True, text=True, cwd=RAIZ)
+    arquivos = r.stdout.splitlines()
+    assert arquivos, ("`git ls-files` não listou nada — sem repositório git esta varredura "
+                      "passa sem examinar arquivo nenhum, que é pior do que não existir")
     infratores = []
-    for nome in r.stdout.splitlines():
+    for nome in arquivos:
         if nome in USOS_LEGITIMOS or nome.startswith(("tests/", "dist/", "build/")):
             continue
         texto = (RAIZ / nome).read_text(encoding="utf-8", errors="replace")
         linhas = texto.splitlines()
+        codigos = _linhas_de_codigo(texto)
         for i, linha in enumerate(linhas, 1):
-            codigo = linha.split("#", 1)[0]
+            codigo = codigos[i - 1]
             if not re.search(r"\bYELLOW\b|#F5BE00", codigo, re.I):
                 continue
             # A chamada inteira, não só a linha do `fg_color` — ver `JANELA_DA_CHAMADA`.
@@ -71,10 +116,39 @@ def test_amarelo_nao_e_usado_fora_do_inventario():
         + "\n".join(infratores))
 
 
-def test_paleta_de_clusters_nao_tem_amarelo():
-    """Nó do mapa é DADO. Um cluster amarelo seria lido como "gerado por IA", que é falso."""
-    from ui.design_tokens import CLUSTER_PALETTE, YELLOW
+def test_o_comentario_descartado_nao_cega_a_varredura():
+    """O guarda acima só vale se enxergar amarelo que não é o primeiro `#` da linha.
 
+    Regressão do defeito que deixou `#F5BE00` entrar na paleta de clusters: com
+    `split("#", 1)[0]`, as três linhas abaixo passavam limpas.
+    """
+    fonte = (
+        'PALETA = ["#DF3117", "#F5BE00", "#141414"]   # comentário com # no meio\n'
+        'COR = "#111111" if x else "#F5BE00"\n'
+        'OUTRA = "#222222"  # aqui o #F5BE00 é só comentário, não conta\n'
+    )
+    codigos = _linhas_de_codigo(fonte)
+
+    assert "#F5BE00" in codigos[0], "amarelo depois de outra cor na mesma linha ficou invisível"
+    assert "#F5BE00" in codigos[1], "amarelo no segundo ramo da expressão ficou invisível"
+    assert "#F5BE00" not in codigos[2], "amarelo dentro de comentário não deveria contar"
+    # E o comentário some sem encolher a linha: as colunas seguem valendo para a mensagem.
+    assert len(codigos[0]) == len(fonte.splitlines()[0])
+
+
+def test_paleta_de_clusters_nao_tem_amarelo():
+    """Nó do mapa é DADO. Um cluster amarelo seria lido como "gerado por IA", que é falso.
+
+    Importa de `core.matrix_builders`, que é de onde `main.py`, `core/map_controls.py` e
+    `core/visualizer.py` tiram a paleta para PINTAR. A versão anterior deste teste importava
+    de `ui.design_tokens` e afirmava algo verdadeiro sobre a paleta que ninguém usava no
+    mapa, enquanto a usada tinha amarelo no índice 2.
+    """
+    from core.matrix_builders import CLUSTER_PALETTE
+    from ui.design_tokens import CLUSTER_PALETTE as PALETA_DOS_TOKENS
+    from ui.design_tokens import YELLOW
+
+    assert CLUSTER_PALETTE is PALETA_DOS_TOKENS, "voltaram a existir duas paletas"
     assert YELLOW not in CLUSTER_PALETTE
     assert "#F5BE00" not in [c.upper() for c in CLUSTER_PALETTE]
     # E a paleta continua com cores suficientes e distintas.

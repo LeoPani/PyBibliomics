@@ -11,7 +11,7 @@ import community as community_louvain
 from .nlp import (apply_thesaurus, extract_ngrams, neutralizar_formulas_no_df,
                   normalizar_termo)
 
-CLUSTER_PALETTE = ['#DF3117', '#1E4DA0', '#F5BE00', '#141414', '#7A9E7E', '#B65CA2', '#5CB0B8', '#C97B2D']
+from .design_tokens import CLUSTER_PALETTE   # noqa: F401  (re-export: muita gente importa daqui)
 
 
 def parse_author_list(raw: object) -> list[str]:

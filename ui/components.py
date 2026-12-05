@@ -773,8 +773,9 @@ class MapCanvas:
         
         PAPER = "#F6F4EE"
         INK = "#141414"
-        CLUSTER_PALETTE = ["#DF3117", "#1E4DA0", "#F5BE00", "#141414", "#7A9E7E", "#B65CA2", "#5CB0B8", "#C97B2D"]
-        
+        # A paleta vem do import do topo do módulo. Havia uma cópia local aqui, com amarelo,
+        # que sombreava aquele import — ver docs/DIAGNOSTICO-TEMA-E-PALETA.md.
+
         self._fig.patch.set_facecolor(PAPER)
         self._ax.set_facecolor(PAPER)
         

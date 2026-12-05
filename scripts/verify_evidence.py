@@ -20,13 +20,25 @@ from pathlib import Path
 
 from PIL import Image
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from core.design_tokens import CLUSTER_PALETTE as _CLUSTER_HEX  # noqa: E402
+from core.map_render import OVERLAY_PALETTE as _OVERLAY_STOPS   # noqa: E402
+
 PAPER = (246, 244, 238)          # #F6F4EE — fundo do mapa
 INK = (20, 20, 20)               # #141414
-CLUSTER_PALETTE = [
-    (223, 49, 23), (30, 77, 160), (245, 190, 0), (20, 20, 20),
-    (122, 158, 126), (182, 92, 162), (92, 176, 184), (201, 123, 45),
-]
-OVERLAY_RAMP = [(30, 77, 160), (122, 158, 126), (245, 190, 0)]
+
+
+def _rgb(hexa: str) -> tuple[int, int, int]:
+    h = hexa.lstrip("#")
+    return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16))
+
+
+# As duas paletas vêm dos módulos que o app usa para pintar, não de cópias. Havia uma cópia
+# em RGB aqui; quando a paleta de clusters mudou, o verificador passou a procurar uma cor
+# que não existia mais, e teria aprovado uma captura errada sem reclamar.
+CLUSTER_PALETTE = [_rgb(c) for c in _CLUSTER_HEX]
+OVERLAY_RAMP = [cor for _parada, cor in _OVERLAY_STOPS]
 
 
 def _dist(a, b) -> float:

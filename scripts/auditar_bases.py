@@ -98,7 +98,8 @@ ROTULOS = {
 #: Onde a consulta direta NÃO é idêntica à do Blicsa — e por que isso não muda o total.
 DIFERENCAS_METODO = {
     "openalex": (
-        "Mesmo `filter=` que o Blicsa monta (`default.search:<consulta>` + filtros de ano). "
+        "Mesmo `filter=` que o Blicsa monta (`title_abstract_keywords.search:<consulta>`, ou "
+        "`default.search:` com a opção de texto completo, + filtros de ano). "
         "Muda só a paginação: a consulta direta pede `per_page=1` sem `cursor`, o Blicsa pede "
         "`per_page=min(200, limite)&cursor=*`. O `meta.count` não depende disso."),
     "crossref": (
@@ -245,7 +246,9 @@ def url_total_openalex(consulta: str, filtros: Optional[dict], email: str, chave
     elif f.get("year_end"):
         partes.append(f"publication_year:<{int(f['year_end']) + 1}")
     if consulta.strip():
-        partes.append(f"default.search:{consulta.strip()}")
+        # O mesmo campo que o provider escolhe, para o total comparado ser o mesmo.
+        campo = "default.search" if f.get("texto_completo") else "title_abstract_keywords.search"
+        partes.append(f"{campo}:{consulta.strip()}")
     params = {"per_page": 1, "mailto": email}
     if partes:
         params["filter"] = ",".join(partes)

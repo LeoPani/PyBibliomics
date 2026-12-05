@@ -289,6 +289,37 @@ class _ImportacaoVazia(Exception):
     """Nenhum registro foi lido dos arquivos escolhidos (B2)."""
 
 
+
+def _nota_do_escopo(filters: dict, outro, trilha: bool = False) -> str:
+    """Frase do escopo da string ("em título, resumo e palavras-chave · N com texto
+    completo"). `outro=None` quando a contagem comparativa não veio."""
+    from core.browse import format_count
+    completo = bool((filters or {}).get("texto_completo"))
+    if trilha:
+        if outro is None:
+            return ""
+        chave = "search.trail_scope_fulltext" if completo else "search.trail_scope_focus"
+        return t(chave, n=format_count(outro))
+    base = "search.scope_note.fulltext" if completo else "search.scope_note.focus"
+    if outro is None:
+        return t(base)
+    return t(base + "_cmp", n=format_count(outro))
+
+
+def _contar_outro_escopo(providers, query: str, filters: dict, cancel_event):
+    """Quantos viriam com o escopo trocado, ou `None` (base sem escopo, busca cancelada,
+    falha de rede). Nunca levanta: a busca já terminou e tem de ser gravada."""
+    try:
+        prov = providers[-1] if providers else None
+        contar = getattr(prov, "contagem_do_outro_escopo", None)
+        if contar is None or cancel_event.is_set():
+            return None
+        return int(contar(query, filters, cancel_event=cancel_event))
+    except Exception as exc:
+        log.info("[Busca] contagem do outro escopo indisponível: %s", exc)
+        return None
+
+
 class BlicsaApp(ctk.CTk):
     """
     Main application window and controller for the Blicsa UI.
@@ -2003,6 +2034,21 @@ class BlicsaApp(ctk.CTk):
         self._provider_seg.set("OpenAlex")
         self._provider_seg.pack(side="left")
 
+        # Escopo da string no OpenAlex: título, resumo e palavras-chave por padrão. O texto
+        # completo trazia de 9 a 29 vezes mais trabalhos, a maioria fora do tema (auditoria de
+        # relevância de 05/12/2026). Fica ao lado da base porque só o OpenAlex tem a escolha
+        # — e porque na linha dos filtros espremia o "Ordenar por" em janela de 1280 px.
+        self._search_fulltext_var = ctk.BooleanVar(value=False)
+        self._search_fulltext_chk = ctk.CTkCheckBox(sp_f, text=t("search.fulltext"),
+                                                    variable=self._search_fulltext_var,
+                                                    font=ctk.CTkFont(size=12), width=20)
+        self._search_fulltext_chk.pack(side="left", padx=(24, 4))
+
+        def _escopo_por_base(*_):
+            ok = self._search_provider_var.get() == "openalex"
+            self._search_fulltext_chk.configure(state="normal" if ok else "disabled")
+        self._search_provider_var.trace_add("write", _escopo_por_base)
+
         self._search_query_entry = ctk.CTkEntry(scard, placeholder_text="Termo / Query (ex: 'deep learning')", placeholder_text_color=MUTED, height=36, fg_color=WHITE_CARD, text_color=INK)
         self._search_query_entry.grid(row=2, column=0, columnspan=2, padx=16, pady=4, sticky="ew")
 
@@ -2065,15 +2111,16 @@ class BlicsaApp(ctk.CTk):
                                               values=["Todos", "en", "pt", "es", "fr", "de"], width=70)
         self._search_lang.pack(side="left", padx=4)
         # BUG-02: no Crossref o filtro de idioma é aplicado localmente (a API não é confiável nisso).
-        self._search_scope_lbl = ctk.CTkLabel(scard, text=t("search.scope.openalex"), font=ctk.CTkFont(size=10),
+        self._search_scope_lbl = ctk.CTkLabel(scard, text=self._texto_escopo_coletar("openalex"), font=ctk.CTkFont(size=10),
                      text_color=MUTED, wraplength=780, justify="left", anchor="w")
         self._search_scope_lbl.grid(row=8, column=0, columnspan=2, padx=18, pady=(0, 8), sticky="w")
         self._search_provider_var.trace_add("write", lambda *_: self._search_scope_lbl.configure(
-            text=t("search.scope." + self._search_provider_var.get())))
+            text=self._texto_escopo_coletar(self._search_provider_var.get())))
         
         self._search_oa_var = ctk.BooleanVar(value=False)
         self._search_oa_chk = ctk.CTkCheckBox(filter_f, text="Apenas Open Access", variable=self._search_oa_var, font=ctk.CTkFont(size=12), width=20)
         self._search_oa_chk.pack(side="left", padx=(10,4))
+
 
         ctk.CTkLabel(filter_f, text="Ordenar por:", font=ctk.CTkFont(size=12)).pack(side="left", padx=(10,4))
         self._search_sort_var = ctk.StringVar(value="Relevância")
@@ -3067,6 +3114,7 @@ class BlicsaApp(ctk.CTk):
         oa = getattr(self, "_search_oa_var", ctk.BooleanVar(value=False)).get()
         if oa:
             filters["is_oa"] = True
+        self._aplicar_escopo(filters, provider)
 
         # Ordenação server-side.
         sort_key = {"Relevância": "relevance", "Mais citados": "citations",
@@ -3635,6 +3683,10 @@ class BlicsaApp(ctk.CTk):
         self._search_type_var.set(f.get("type", "Todos"))
         self._search_lang_var.set(f.get("language", "Todos"))
         self._search_oa_var.set(bool(f.get("is_oa", False)))
+        # Busca gravada antes da opção de escopo existir: o OpenAlex procurava no texto
+        # completo, e refazê-la sem ele daria outro corpus.
+        if hasattr(self, "_search_fulltext_var"):
+            self._search_fulltext_var.set(bool(f.get("texto_completo", prov == "openalex")))
         self._switch_tab("import")
 
     def _reload_search_entry(self, entry):
@@ -3708,6 +3760,30 @@ class BlicsaApp(ctk.CTk):
             self._interpreted_lbl.configure(text="")
         return query
 
+    @staticmethod
+    def _texto_escopo_coletar(provider: str) -> str:
+        """Explicação da fonte na Coletar; no OpenAlex, mais a dica do escopo da string.
+
+        A dica fica só aqui, ao lado da opção. No cabeçalho dos resultados quem fala do
+        escopo é a nota com a contagem (`_nota_do_escopo`), e as duas juntas repetiam.
+        """
+        texto = t("search.scope." + str(provider))
+        if str(provider) == "openalex":
+            texto += " " + t("search.fulltext_hint")
+        return texto
+
+    def _aplicar_escopo(self, filters: dict, provider: str) -> dict:
+        """Grava o escopo da string nos filtros, SEMPRE explícito no OpenAlex.
+
+        Explícito inclusive quando falso: a busca vai para o backlog do projeto, e uma linha
+        sem a chave só pode ser de antes desta opção existir — quando o OpenAlex procurava
+        sempre no texto completo. É isso que permite ao "Re-executar" do Histórico reproduzir a busca antiga.
+        """
+        if str(provider).lower() == "openalex":
+            var = getattr(self, "_search_fulltext_var", None)
+            filters["texto_completo"] = bool(var.get()) if var is not None else False
+        return filters
+
     def _current_limit(self) -> int:
         """Limite da colheita: SEM teto e SEM piso — campo vazio é ilimitado.
 
@@ -3769,6 +3845,7 @@ class BlicsaApp(ctk.CTk):
         if self._search_type_var.get() != "Todos": filters["type"] = self._search_type_var.get()
         if self._search_lang_var.get() != "Todos": filters["language"] = self._search_lang_var.get()
         if self._search_oa_var.get(): filters["is_oa"] = True
+        self._aplicar_escopo(filters, "openalex")
         filters["sort"] = {"Relevância": "relevance", "Mais citados": "citations",
                            "Mais recentes": "date"}.get(self._search_sort_var.get(), "relevance")
 
@@ -3974,6 +4051,9 @@ class BlicsaApp(ctk.CTk):
         )
         fv.pack(fill="both", expand=True)
         fv.set_filter_scope(t("search.scope." + provider_name.lower()))
+        tem_escopo = hasattr(sessao.provider, "contagem_do_outro_escopo")
+        if tem_escopo:
+            fv.set_scope_note(_nota_do_escopo(filters, None))
         self.search_feed_view = fv
         #: De ONDE vieram os registros que estão no feed. O `_on_feed_import` precisa saber:
         #: a colheita (`search_to_dataset`) já grava a linha `search` no backlog, a
@@ -3996,6 +4076,16 @@ class BlicsaApp(ctk.CTk):
             if supported_facets(sessao.provider) and not pagina.error:
                 facetas = sessao.fetch_facets()
                 self.after(0, lambda: self._browse_render_facets(facetas, origin=sessao, token=pagina.token))
+            # Por último, quantos viriam com o escopo trocado. Uma contagem só.
+            if tem_escopo and not pagina.error:
+                try:
+                    outro = int(sessao.provider.contagem_do_outro_escopo(
+                        sessao.query, sessao.base_filters))
+                except Exception as exc:
+                    log.info("[Busca] contagem do outro escopo indisponível: %s", exc)
+                    return
+                nota = _nota_do_escopo(sessao.base_filters, outro)
+                self.after(0, lambda: self._browse_scope_note(nota, origin=sessao))
 
         _ThreadDaTela(target=worker, daemon=True).start()
 
@@ -4032,6 +4122,12 @@ class BlicsaApp(ctk.CTk):
         if primeira and pagina.total:
             log.info(f"[Busca] {sessao.query!r} → {pagina.total} resultados "
                      f"({pagina.pages} páginas)")
+
+    def _browse_scope_note(self, nota: str, origin=None):
+        fv = getattr(self, "search_feed_view", None)
+        if fv is None or not fv.winfo_exists() or origin is not getattr(self, "_browse_session", None):
+            return
+        fv.set_scope_note(nota)
 
     def _browse_render_facets(self, facetas, origin=None, token=None):
         fv = getattr(self, "search_feed_view", None)
@@ -4355,6 +4451,8 @@ class BlicsaApp(ctk.CTk):
             if scanned_total and (filters.get("language") or filters.get("is_oa") is not None):
                 trail += t("search.local_filter_trail", scanned=scanned_total,
                            language=lang_filtered_total, oa=oa_filtered_total, kept=baixados)
+            outro_escopo = _contar_outro_escopo(providers_to_run, query, filters, cancel_event)
+            trail += _nota_do_escopo(filters, outro_escopo, trilha=True)
             if net_error_info:
                 trail += f" · interrompido ({net_error_info[0]}, página {net_error_info[1]}) por erro de rede — resultados parciais"
             log.info(f"[Search] {trail}")
@@ -4378,7 +4476,11 @@ class BlicsaApp(ctk.CTk):
                         "filtrados_idioma": lang_filtered_total,
                         "filtrados_licenca": oa_filtered_total,
                         "stop_reason": stop_reason,
-                        "arquivo": rel})
+                        "arquivo": rel} |
+                        # Quantos viriam com o escopo trocado (só OpenAlex): o relatório
+                        # pode dizer o que ficou de fora sem refazer a busca.
+                        ({"encontrados_outro_escopo": outro_escopo}
+                         if outro_escopo is not None else {}))
                 except Exception as e:
                     log.info(f"[Backlog] falha ao registrar busca: {e}")
             
@@ -6139,7 +6241,7 @@ class BlicsaApp(ctk.CTk):
 
         # ── Caminho de palpite: busca textual ─────────────────────────────────────
         # A referência precisa ser LIMPA antes de virar consulta. `browse` monta
-        # `filter=default.search:<query>`, e no OpenAlex a vírgula é separador de AND: uma
+        # `filter=title_abstract_keywords.search:<query>`, e no OpenAlex a vírgula é separador de AND: uma
         # referência crua ("Van Eck NJ, Waltman L, 2010, Software survey: ...") vira meia
         # dúzia de filtros inválidos e a API responde 400. Medido contra a API real.
         consulta = re.sub(r'\[.*?\]', ' ', ref)                 # marcadores tipo "[12]"

@@ -33,12 +33,46 @@ class OpenAlexProvider(SearchProvider):
     #: Vale **só para a navegação**; a importação usa cursor e alcança o conjunto inteiro.
     BROWSE_MAX_RESULTS = 10_000
 
+    #: Onde a string principal é procurada. `default.search` inclui o TEXTO COMPLETO dos
+    #: trabalhos que o OpenAlex tem indexado, e um artigo que cita o termo uma vez na
+    #: metodologia entra no corpus igual a um que é sobre o tema. Medido em 05/12/2026 com
+    #: as quatro strings dos projetos (docs/auditoria-relevancia-2026-12/): com texto
+    #: completo vinham de 1.421 a 2.968 trabalhos por string e 12% de relevantes numa
+    #: amostra rotulada de 200; em título, resumo e palavras-chave vinham de 78 a 213, com
+    #: 57% de relevantes. Os escopos mais estreitos (só título e resumo, sem stemming, só
+    #: título) não subiram a precisão e derrubaram a revocação: por isso são dois escopos.
+    CAMPO_FOCO = "title_abstract_keywords.search"
+    CAMPO_TEXTO_COMPLETO = "default.search"
+
     _FIELD_MAP = {
         "title":    "title.search",
         "author":   "authorships.author.display_name.search",
         "abstract": "title_and_abstract.search",
-        "all":      "default.search",
+        # `TITLE-ABS-KEY(...)` do Scopus é, ao pé da letra, este campo.
+        "title_abstract_keywords": "title_abstract_keywords.search",
+        # "all" (Tudo) segue o escopo escolhido: ver `campo_da_busca`.
     }
+
+    @classmethod
+    def campo_da_busca(cls, filters: Optional[Dict[str, Any]] = None) -> str:
+        """Campo do OpenAlex para a string principal e para a linha "Tudo".
+
+        Título, resumo e palavras-chave por padrão; o texto completo só com
+        `filters["texto_completo"]` verdadeiro.
+        """
+        return (cls.CAMPO_TEXTO_COMPLETO if (filters or {}).get("texto_completo")
+                else cls.CAMPO_FOCO)
+
+    def contagem_do_outro_escopo(self, query: str, filters: Optional[Dict[str, Any]] = None,
+                                 cancel_event=None) -> int:
+        """Quantos viriam com o escopo trocado (com texto completo ↔ sem).
+
+        É o que deixa o pesquisador ver o que está deixando de fora sem ter de buscar duas
+        vezes. Uma requisição de contagem, nada é baixado.
+        """
+        f = dict(filters or {})
+        f["texto_completo"] = not bool(f.get("texto_completo"))
+        return self.count(query, f, cancel_event=cancel_event)
 
     @staticmethod
     def _ou(valor) -> str:
@@ -92,12 +126,13 @@ class OpenAlexProvider(SearchProvider):
         if f.get("author"):
             fp.append(f"authorships.author.id:{self._ou(f['author'])}")
         # Linhas de busca avançada por campo (ANDadas via vírgula no OpenAlex).
+        campo_principal = self.campo_da_busca(f)
         for field, value in (f.get("fields") or []):
             v = str(value).strip()
             if v:
-                fp.append(f"{self._FIELD_MAP.get(field, 'default.search')}:{v}")
+                fp.append(f"{self._FIELD_MAP.get(field, campo_principal)}:{v}")
         if query and query.strip():
-            fp.append(f"default.search:{query.strip()}")
+            fp.append(f"{campo_principal}:{query.strip()}")
         return ",".join(fp)
 
     #: Campos que `_normalize_work` usa (o resto da obra não é lido na importação).
@@ -445,7 +480,7 @@ class OpenAlexProvider(SearchProvider):
                 elif field == "AUTHOR":
                     extra_fields.append(("author", val))
                 elif field == "TITLE-ABS-KEY":
-                    extra_fields.append(("all", val))
+                    extra_fields.append(("title_abstract_keywords", val))
                 elif field == "YEAR":
                     year_vals.append(val)
             q_str = ""

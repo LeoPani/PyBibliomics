@@ -34,6 +34,19 @@ What appears immediately:
 
 Nothing else was transferred. Moving between pages fetches one page at a time.
 
+### Where the query is searched (OpenAlex)
+
+By default OpenAlex looks for the query in **titles, abstracts and keywords**. Tick
+**Include full text** next to the source selector to search the body of the papers as well.
+The full text brings far more results, and most of them only mention the terms in passing:
+in an audit with four real queries (December 2026), it multiplied the results by 9 to 29 and
+about 1 in 10 was on topic, against about 6 in 10 without it.
+
+The results header says which scope was used and how many results the other scope would
+bring, and the count trail of the import records the same number. Searches recorded before
+this option existed were made with the full text, and **Re-run** (History) restores them that way.
+Crossref and PubMed have no such option.
+
 ### The Qty field
 
 Sets how many records the **import** will bring. **Empty means unlimited** — every matching
